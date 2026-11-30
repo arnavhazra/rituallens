@@ -60,6 +60,9 @@ export async function minilmEmbed(texts: string[]): Promise<number[][]> {
     if (pipeFailed) throw new Error("minilm unavailable");
     try {
       const mod = await import("@huggingface/transformers");
+      try {
+        (mod as unknown as { env: { cacheDir: string } }).env.cacheDir = "/tmp/hf-cache";
+      } catch { /* cache dir best-effort */ }
       const pipelineFn = mod.pipeline as unknown as (
         task: string,
         model: string,
@@ -98,7 +101,8 @@ export async function embedTexts(texts: string[], opts?: { forceNgram?: boolean 
     try {
       const vectors = await minilmEmbed(texts);
       return { vectors, model: MINILM_TAG, fallback: false };
-    } catch {
+    } catch (err) {
+      console.error('minilm_embed_failed', String(err).slice(0, 300));
       // fall through to deterministic
     }
   }

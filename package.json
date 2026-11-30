@@ -52,5 +52,8 @@
       "onnxruntime-node",
       "protobufjs"
     ]
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
