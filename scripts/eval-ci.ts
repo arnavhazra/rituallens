@@ -5,7 +5,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 config();
 
-import { neon } from "@neondatabase/serverless";
+import { connectSql } from "./dbconnect";
 import { evaluateDataset, gateFailures } from "../src/server/evaluate";
 import { makeRunner } from "../src/server/db";
 
@@ -15,7 +15,7 @@ async function main() {
     console.error("DATABASE_URL missing — eval:ci requires the benchmark database");
     process.exit(1);
   }
-  const sql = neon(url);
+  const sql = await connectSql();
   const runner = makeRunner();
 
   const datasets = await sql(

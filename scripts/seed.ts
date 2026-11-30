@@ -5,7 +5,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 config();
 
-import { neon } from "@neondatabase/serverless";
+import { connectSql } from "./dbconnect";
 import { readFileSync } from "node:fs";
 import { RITUAL_TEMPLATES, generateDataset, scrubGenerated } from "../src/engine/synthetic";
 import { embedTexts } from "../src/engine/embeddings";
@@ -23,7 +23,7 @@ const DATASET_CONTROLS: { key: keyof typeof RITUAL_TEMPLATES; seed: number; inte
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL missing");
-  const sql = neon(url);
+  const sql = await connectSql();
   const runner = makeRunner();
   const sections = parseSqlSections(readFileSync("sql/002_hybrid_sessionize.sql", "utf8"));
 

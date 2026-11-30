@@ -1,6 +1,6 @@
 // Applies sql/001_schema.sql to DATABASE_URL. Idempotent.
 import { readFileSync } from "node:fs";
-import { neon } from "@neondatabase/serverless";
+import { connectSql } from "./dbconnect";
 import { config } from "dotenv";
 
 config({ path: ".env.local" });
@@ -9,7 +9,7 @@ config();
 async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL missing");
-  const sql = neon(url);
+  const sql = await connectSql();
   const schema = readFileSync("sql/001_schema.sql", "utf8");
   const noComments = schema
     .split("\n")
