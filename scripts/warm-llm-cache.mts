@@ -38,4 +38,5 @@ for (const c of clusters) {
     fallback: () => synthesizeSop(c.ritual_key, { sessions, weeklyHours: c.weekly_hours }),
   });
   console.log(c.ritual_key, "->", JSON.stringify(r.provenance), Math.round(r.latencyMs), "ms");
+  await new Promise((res) => setTimeout(res, 20_000));
 }

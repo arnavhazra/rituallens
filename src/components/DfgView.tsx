@@ -60,7 +60,7 @@ export function DfgView({
   }, [payload, mode, highlightActions]);
 
   return (
-    <div className="h-[460px] w-full">
+    <div className="h-[400px] w-full">
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -84,17 +84,17 @@ export function DfgView({
 function RitualNode({ data }: { data: { label: string; frequency: number; dwell: number; apps: string[]; highlight?: boolean } }) {
   return (
     <div
-      className={`panel px-3 py-2 min-w-[168px] ${data.highlight ? "!border-telemetry shadow-[0_0_18px_rgba(6,182,212,0.35)]" : ""}`}
+      className={`panel px-3 py-2 min-w-[200px] ${data.highlight ? "!border-telemetry shadow-[0_0_18px_rgba(6,182,212,0.35)]" : ""}`}
       style={{ borderWidth: 1 }}
     >
-      <div className="text-[12px] font-medium leading-tight">{data.label}</div>
+      <div className="text-[15px] font-medium leading-tight">{data.label}</div>
       <div className="flex items-center gap-2 mt-1.5">
         <span className="badge !text-[10px] !py-0">×{data.frequency}</span>
-        <span className="font-mono text-[10px] text-muted">
+        <span className="font-mono text-[12px] text-muted">
           {data.dwell >= 60000 ? `${(data.dwell / 60000).toFixed(1)}m` : `${Math.round(data.dwell / 1000)}s`} dwell
         </span>
       </div>
-      <div className="text-[9.5px] text-muted/70 mt-0.5 font-mono truncate max-w-[170px]">{data.apps.join(" · ")}</div>
+      <div className="text-[11px] text-muted/70 mt-0.5 font-mono truncate max-w-[170px]">{data.apps.join(" · ")}</div>
       <div className="absolute -left-px top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-edge" style={{ left: -4 }} />
       <div className="absolute -right-1 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-edge" style={{ right: -4 }} />
     </div>
