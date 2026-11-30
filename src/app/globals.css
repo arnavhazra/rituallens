@@ -79,3 +79,21 @@ html, body {
   overflow-x: auto;
   color: #c4c4cc;
 }
+
+.react-flow__attribution {
+  background: rgba(17, 17, 19, 0.85) !important;
+  color: #52525b !important;
+  font-size: 9px !important;
+  padding: 1px 5px !important;
+  border-radius: 3px 0 0 0;
+}
+.react-flow__attribution a { color: #52525b !important; }
+.react-flow__controls {
+  background: #111113 !important;
+  border: 1px solid #27272a !important;
+}
+.react-flow__controls-button {
+  background: #111113 !important;
+  border-bottom: 1px solid #27272a !important;
+  fill: #a1a1aa !important;
+}
