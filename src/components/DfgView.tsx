@@ -66,8 +66,9 @@ export function DfgView({
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
+        fitViewOptions={{ padding: 0.25, maxZoom: 1.5 }}
         minZoom={0.4}
-        maxZoom={1.6}
+        maxZoom={2}
         proOptions={{ hideAttribution: true }}
         nodesDraggable={false}
         nodesConnectable={false}
