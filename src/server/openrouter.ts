@@ -120,9 +120,11 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
   }
 
   const apiKey = opts.byokKey || process.env.OPENROUTER_API_KEY;
+  console.log("llm:key present:", !!apiKey);
   const deadline = started + 42_000; // stay well inside the 60s function budget
   if (apiKey) {
     for (const model of chain) {
+      console.log("llm:trying", model, Math.round(performance.now() - started));
       if (performance.now() > deadline) break;
       // nemotron-3.5-lightning is text-only — never used for image input
       if (opts.vision && model.includes("lightning")) continue;
@@ -148,7 +150,8 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
             provenance: { kind: "live", model },
             latencyMs: performance.now() - started,
           };
-        } catch {
+        } catch (err) {
+          console.log("llm:err", model, String(err).slice(0, 80));
           break; // next model in chain
         }
       }

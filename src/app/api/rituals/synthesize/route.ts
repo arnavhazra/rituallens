@@ -16,6 +16,7 @@ const BodySchema = z.object({
 });
 
 export async function POST(req: Request) {
+  console.log("synthesize:start", Date.now());
   if (!rateLimit(`synthesize:${clientIp(req)}`, 15, 60_000)) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
   );
   const sessions = Number((sess as { n: string })?.n ?? 0);
 
+  console.log("synthesize:queries done", Date.now());
   const fallbackSop = synthesizeSop(cluster.ritual_key, { sessions, weeklyHours: cluster.weekly_hours });
 
   const result = await structuredLlmCall({
@@ -65,6 +67,7 @@ export async function POST(req: Request) {
     fallback: () => fallbackSop,
   });
 
+  console.log("synthesize:llm done", Date.now(), result.latencyMs);
   const provenance = provenanceLabel(result.provenance);
   await sql(
     `update ritual_clusters set sop = $1, blueprint = $2, provenance = $3, updated_at = now() where id = $4`,
