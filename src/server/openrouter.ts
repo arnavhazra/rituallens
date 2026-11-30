@@ -8,13 +8,12 @@ import { sha256hex } from "@/engine/sha256";
 export const VISION_CHAIN = [
   "nvidia/nemotron-3.5-super-vl:free",
   "google/gemma-4-26b-a4b-it:free",
-  "openrouter/free",
 ];
 export const TEXT_CHAIN = [
-  "google/gemma-4-26b-a4b-it:free",
-  "nvidia/nemotron-3-ultra-550b-a55b:free",
   "baidu/ernie-5.5-flash-preview:free",
-  "openrouter/free",
+  "nvidia/nemotron-3.5-super-vl:free",
+  "recursive/flint-v1.0:free",
+  "google/gemma-4-26b-a4b-it:free",
 ];
 
 export type Provenance =
@@ -40,20 +39,23 @@ async function callOpenRouter(
   apiKey: string
 ): Promise<string> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15_000);
+  const timer = setTimeout(() => ctrl.abort(), 12_000);
   let res: Response;
   try {
-    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${apiKey}`,
-        "http-referer": "https://rituallens.vercel.app",
-        "x-title": "RitualLens",
-      },
-      body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2048 }),
-      signal: ctrl.signal,
-    });
+    res = await Promise.race([
+      fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+          "http-referer": "https://rituallens.vercel.app",
+          "x-title": "RitualLens",
+        },
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2048 }),
+        signal: ctrl.signal,
+      }),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("attempt timeout")), 12_000)),
+    ]);
   } finally {
     clearTimeout(timer);
   }
