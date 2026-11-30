@@ -320,7 +320,7 @@ export function generateDataset(template: RitualTemplate, controls: GenControls)
       for (let s = 0; s < steps.length; s++) {
         const step = steps[s];
         let hint = step.hint(ctx);
-        let title = step.title(ctx);
+        const title = step.title(ctx);
         // noise/typos
         if (controls.noiseLevel === "high" && r() < 0.2) {
           for (const [re, rep] of TYPOS) hint = hint.replace(re, rep);

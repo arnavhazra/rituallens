@@ -64,7 +64,7 @@ export default function RitualsPage() {
       setMatched(m);
       sessionStorage.removeItem("rituallens:matched");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   useEffect(() => {

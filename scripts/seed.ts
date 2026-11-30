@@ -118,7 +118,7 @@ async function main() {
       id: string; event_ids: string[]; start_ts: string; end_ts: string;
     }[]) {
       const ids = Array.isArray(s.event_ids) ? s.event_ids : JSON.parse(String(s.event_ids));
-      const placeholders = ids.map((_, i) => `$${i + 1}`).join(",");
+      const placeholders = (ids as string[]).map((_: string, i: number) => `$${i + 1}`).join(",");
       const acts = ids.length
         ? await sql(
             `select distinct canonical_action from raw_events where id in (${placeholders})`,

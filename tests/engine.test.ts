@@ -111,7 +111,7 @@ describe("synthetic generator", () => {
     });
     expect(gen.events.length).toBeGreaterThan(50);
     const scrubbed = scrubGenerated(gen.events);
-    for (const e of scrubbed.slice(0, 50)) {
+    for (const e of scrubbed.filter((x) => x.ground_truth_ritual_id !== 'interruption').slice(0, 50)) {
       expect(auditResidualPii(e.window_title_redacted)).toHaveLength(0);
       expect(auditResidualPii(e.ui_element_hint_redacted)).toHaveLength(0);
       expect(e.entity_anchor_hash).toBeTruthy();

@@ -1,0 +1,245 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend,
+} from "recharts";
+
+interface EvalRun {
+  id: string;
+  dataset_id: string;
+  label: string;
+  config: { inactivity_gap_seconds?: number; stitch_threshold?: number };
+  metrics: Record<string, number>;
+  created_at: string;
+}
+
+interface Dataset {
+  id: string;
+  name: string;
+}
+
+const METRIC_LABELS: { key: string; label: string; fmt?: (v: number) => string; gate?: string }[] = [
+  { key: "hybrid_bcubed_f1", label: "B-Cubed Thread F1 (hybrid)", gate: "≥ 0.80" },
+  { key: "naive_bcubed_f1", label: "B-Cubed Thread F1 (naive)" },
+  { key: "hybrid_boundary_f1", label: "Switch Boundary F1" },
+  { key: "hybrid_dl_similarity", label: "Damerau-Levenshtein Sim" },
+  { key: "hybrid_ari", label: "Pairwise ARI" },
+  { key: "variant_recall", label: "Variant Recall" },
+  { key: "schema_adherence", label: "Schema Adherence" },
+  { key: "pii_leakage_rate", label: "PII Leakage Rate", gate: "= 0 (hard gate)" },
+];
+
+export default function EvalsPage() {
+  const [runs, setRuns] = useState<EvalRun[]>([]);
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [datasetId, setDatasetId] = useState("");
+  const [gap, setGap] = useState(180);
+  const [threshold, setThreshold] = useState(0.74);
+  const [busy, setBusy] = useState(false);
+  const [compare, setCompare] = useState<[string | null, string | null]>([null, null]);
+  const [fresh, setFresh] = useState<null | { metrics: Record<string, number>; gates: { pass: boolean; failures: string[] } }>(null);
+
+  async function load() {
+    const res = await fetch("/api/bootstrap", { cache: "no-store" });
+    const json = await res.json();
+    setRuns(json.evalRuns ?? []);
+    setDatasets(json.datasets ?? []);
+    if (json.datasets?.length) setDatasetId((cur) => cur || json.datasets[0].id);
+  }
+  useEffect(() => {
+    load();
+  }, []);
+
+  const latest = useMemo(() => {
+    const byDataset = new Map<string, EvalRun>();
+    for (const r of runs) if (!byDataset.has(r.dataset_id)) byDataset.set(r.dataset_id, r);
+    return [...byDataset.values()];
+  }, [runs]);
+
+  async function runExperiment() {
+    if (!datasetId) return;
+    setBusy(true);
+    setFresh(null);
+    try {
+      const res = await fetch("/api/evals/run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ dataset_id: datasetId, inactivity_gap_seconds: gap, stitch_threshold: threshold, label: "ui-experiment" }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setFresh(json);
+        await load();
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const chartData = useMemo(() => {
+    const sorted = [...runs].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return sorted.map((r) => ({
+      t: new Date(r.created_at).toLocaleTimeString(),
+      hybrid: Number(r.metrics.hybrid_bcubed_f1?.toFixed(3)),
+      naive: Number(r.metrics.naive_bcubed_f1?.toFixed(3)),
+      dl: Number(r.metrics.hybrid_dl_similarity?.toFixed(3)),
+    }));
+  }, [runs]);
+
+  const runA = runs.find((r) => r.id === compare[0]);
+  const runB = runs.find((r) => r.id === compare[1]);
+
+  return (
+    <div className="space-y-4">
+      {/* KPI scorecard */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        {METRIC_LABELS.map((m) => {
+          const values = latest.map((r) => r.metrics[m.key]).filter((v) => v != null);
+          const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+          const bad = m.key === "pii_leakage_rate" ? avg > 0 : m.key === "hybrid_bcubed_f1" ? avg < 0.8 : false;
+          return (
+            <div key={m.key} className="panel px-3.5 py-3">
+              <div className={`text-xl font-semibold font-mono ${bad ? "text-pii" : m.key === "pii_leakage_rate" || m.key === "hybrid_bcubed_f1" ? "text-pass" : ""}`}>
+                {avg.toFixed(m.key.includes("rate") ? 3 : 2)}
+              </div>
+              <div className="text-[10.5px] text-muted mt-0.5">{m.label}</div>
+              {m.gate && <div className="text-[9.5px] font-mono text-muted/60 mt-0.5">gate: {m.gate}</div>}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4">
+        {/* history chart */}
+        <div className="panel p-4">
+          <h3 className="text-[13px] font-semibold font-mono text-telemetry mb-3">eval history — hybrid vs naive B-Cubed F1</h3>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData}>
+                <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
+                <XAxis dataKey="t" tick={{ fill: "#a1a1aa", fontSize: 10 }} />
+                <YAxis domain={[0, 1]} tick={{ fill: "#a1a1aa", fontSize: 10 }} />
+                <Tooltip contentStyle={{ background: "#111113", border: "1px solid #27272a", fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Line type="monotone" dataKey="hybrid" stroke="#10B981" strokeWidth={2} dot={false} name="hybrid B-Cubed F1" />
+                <Line type="monotone" dataKey="naive" stroke="#EF4444" strokeWidth={1.5} dot={false} name="naive B-Cubed F1" />
+                <Line type="monotone" dataKey="dl" stroke="#06B6D4" strokeWidth={1.5} dot={false} strokeDasharray="4 3" name="DL sequence sim" />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* experiment runner */}
+        <div className="panel p-4">
+          <h3 className="text-[13px] font-semibold font-mono text-telemetry mb-3">experiment runner</h3>
+          <div className="space-y-3">
+            <div>
+              <label className="text-[10px] font-mono text-muted uppercase block mb-1">dataset</label>
+              <select value={datasetId} onChange={(e) => setDatasetId(e.target.value)} className="w-full bg-obsidian border border-edge rounded-md px-2.5 py-1.5 text-[12px]">
+                {datasets.map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[10px] font-mono text-muted uppercase block mb-1">inactivity gap — {gap}s (30–600)</label>
+              <input type="range" min={30} max={600} step={10} value={gap} onChange={(e) => setGap(Number(e.target.value))} className="w-full accent-cyan-500" />
+            </div>
+            <div>
+              <label className="text-[10px] font-mono text-muted uppercase block mb-1">stitch threshold — {threshold.toFixed(2)} (0.60–0.92)</label>
+              <input type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="w-full accent-cyan-500" />
+            </div>
+            <button className="btn btn-primary w-full justify-center" onClick={runExperiment} disabled={busy || !datasetId}>
+              {busy ? "running eval…" : "Run experiment + insert eval_runs row"}
+            </button>
+            {fresh && (
+              <div className={`panel !bg-obsidian p-3 font-mono text-[11.5px] ${fresh.gates.pass ? "text-pass" : "text-pii"}`}>
+                gates {fresh.gates.pass ? "PASS" : "FAIL"} · hybrid {fresh.metrics.hybrid_bcubed_f1?.toFixed(3)} vs naive {fresh.metrics.naive_bcubed_f1?.toFixed(3)}
+                {fresh.gates.failures.map((f) => (
+                  <div key={f} className="text-pii text-[10.5px]">{f}</div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* CI gate visualization */}
+      <div className="panel p-4">
+        <h3 className="text-[13px] font-semibold font-mono text-telemetry mb-2.5">CI gate — enforced by npm run eval:ci + GitHub Actions</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 font-mono text-[11.5px]">
+          {[
+            { rule: "pii_leakage_rate > 0 → FAIL", ok: latest.every((r) => (r.metrics.pii_leakage_rate ?? 1) === 0) },
+            { rule: "hybrid_bcubed_f1 < 0.80 → FAIL", ok: latest.every((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) >= 0.8) },
+            { rule: "hybrid ≤ naive + 0.15 → FAIL", ok: latest.every((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) > (r.metrics.naive_bcubed_f1 ?? 1) + 0.15) },
+          ].map((g) => (
+            <div key={g.rule} className="panel !bg-obsidian px-3 py-2.5 flex items-center gap-2">
+              <span className={g.ok ? "text-pass" : "text-pii"}>{g.ok ? "✓" : "✗"}</span>
+              <span className="text-muted">{g.rule}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* regression inspector */}
+      <div className="panel p-4">
+        <h3 className="text-[13px] font-semibold font-mono text-telemetry mb-3">regression inspector — compare two runs</h3>
+        <div className="flex gap-3 mb-3 flex-wrap">
+          {[0, 1].map((slot) => (
+            <select
+              key={slot}
+              value={compare[slot] ?? ""}
+              onChange={(e) => {
+                const next: [string | null, string | null] = [...compare];
+                next[slot] = e.target.value || null;
+                setCompare(next);
+              }}
+              className="bg-obsidian border border-edge rounded-md px-2.5 py-1.5 text-[11.5px] font-mono max-w-[340px]"
+            >
+              <option value="">run {slot === 0 ? "A" : "B"}…</option>
+              {runs.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label} · {new Date(r.created_at).toLocaleString()} · F1 {r.metrics.hybrid_bcubed_f1?.toFixed(3)}
+                </option>
+              ))}
+            </select>
+          ))}
+        </div>
+        {runA && runB && (
+          <div className="overflow-x-auto scrollthin">
+            <table className="w-full text-[11.5px] font-mono">
+              <thead>
+                <tr className="text-muted text-left border-b border-edge">
+                  <th className="py-1.5 pr-4">metric</th>
+                  <th className="py-1.5 pr-4">A</th>
+                  <th className="py-1.5 pr-4">B</th>
+                  <th className="py-1.5">Δ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.keys(runA.metrics).map((k) => {
+                  const a = runA.metrics[k];
+                  const b = runB.metrics[k];
+                  const d = (b ?? 0) - (a ?? 0);
+                  const bad = k === "pii_leakage_rate" ? d > 0 : d < 0;
+                  return (
+                    <tr key={k} className="border-b border-edge/40">
+                      <td className="py-1.5 pr-4 text-muted">{k}</td>
+                      <td className="py-1.5 pr-4">{typeof a === "number" ? a.toFixed(3) : "—"}</td>
+                      <td className="py-1.5 pr-4">{typeof b === "number" ? b.toFixed(3) : "—"}</td>
+                      <td className={`py-1.5 ${bad ? "text-pii" : "text-pass"}`}>{d >= 0 ? "+" : ""}{d.toFixed(3)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="text-[10.5px] font-mono text-muted mt-2">
+              config A: gap {runA.config.inactivity_gap_seconds}s / thr {runA.config.stitch_threshold} — config B: gap {runB.config.inactivity_gap_seconds}s / thr {runB.config.stitch_threshold}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

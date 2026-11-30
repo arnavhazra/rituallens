@@ -52,8 +52,8 @@ export async function GET() {
       const durations: number[] = [];
       for (const s of allSessions.filter((x) => x.cluster_id === c.id)) {
         const ids = Array.isArray(s.event_ids) ? (s.event_ids as string[]) : JSON.parse(String(s.event_ids));
-        const evs = ids
-          .map((id) => eventById.get(id))
+        const evs = (ids as string[])
+          .map((id: string) => eventById.get(id))
           .filter((e): e is NonNullable<typeof e> => e != null)
           .map((e) => ({ ...e, ts: new Date(e.ts).toISOString() })) as SessionEvent[];
         evs.sort((a, b) => a.ts.localeCompare(b.ts));
@@ -62,7 +62,7 @@ export async function GET() {
       }
       const def = RITUAL_DEFS[c.ritual_key];
       const dfg = buildDfg(sessionEvents, { goldenPath: def?.goldenPath ?? [] });
-      const avgDuration = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : 0;
+      const avgDuration = durations.length ? durations.reduce((a: number, b: number) => a + b, 0) / durations.length : 0;
       clusterPayloads.push({
         ...c,
         session_count: sessionEvents.length,
@@ -72,7 +72,7 @@ export async function GET() {
     }
 
     const latestEval = evalRuns[0] ?? null;
-    const totalWeekly = clusterPayloads.reduce((a, c) => a + (c.weekly_hours ?? 0), 0);
+    const totalWeekly = clusterPayloads.reduce((a: number, c) => a + Number(c.weekly_hours ?? 0), 0);
 
     return NextResponse.json({
       datasets,
@@ -83,12 +83,12 @@ export async function GET() {
         active_actors: Number(agg?.active_actors ?? 0),
         ritual_count: clusters.length,
         weekly_hours_recoverable: Math.round(
-          clusterPayloads.reduce((a, c) => {
+          clusterPayloads.reduce((a: number, c) => {
             const roi = (c.sop as { roi?: { weekly_hours_recoverable?: number } } | null)?.roi?.weekly_hours_recoverable ?? 0;
-            return a + roi;
-          }) * 10
+            return a + Number(roi);
+          }, 0) * 10
         ) / 10,
-        weekly_hours_total: Math.round(totalWeekly * 10) / 10,
+        weekly_hours_total: Math.round(Number(totalWeekly) * 10) / 10,
         shadow_it_count: clusters.filter((c) => c.shadow_it).length,
         avg_happy_path: sessionAgg?.avg_happy != null ? Number(sessionAgg.avg_happy) : 0,
         latest_eval_status: latestEval
