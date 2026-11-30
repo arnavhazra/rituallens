@@ -1,5 +1,0 @@
-ignoredBuiltDependencies:
-  - esbuild
-  - sharp
-  - onnxruntime-node
-  - protobufjs
