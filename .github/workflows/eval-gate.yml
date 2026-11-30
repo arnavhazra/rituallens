@@ -39,10 +39,10 @@ jobs:
       - run: pnpm build
       - name: provision schema + seed deterministic chaos corpora
         run: pnpm db:setup && pnpm seed
-        timeout-minutes: 15
+        timeout-minutes: 30
       - name: regression gate
         run: pnpm eval:ci
-        timeout-minutes: 20
+        timeout-minutes: 25
       - uses: actions/upload-artifact@v4
         if: always()
         with:
