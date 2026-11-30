@@ -51,7 +51,7 @@ async function callOpenRouter(
           "http-referer": "https://rituallens.vercel.app",
           "x-title": "RitualLens",
         },
-        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2048 }),
+        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 6144 }),
         signal: ctrl.signal,
       }),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("attempt timeout")), 12_000)),
@@ -123,7 +123,7 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
 
   const apiKey = opts.byokKey || process.env.OPENROUTER_API_KEY;
   console.log("llm:key present:", !!apiKey);
-  const deadline = started + 42_000; // stay well inside the 60s function budget
+  const deadline = started + 30_000; // stay well inside the 60s function budget
   if (apiKey) {
     for (const model of chain) {
       console.log("llm:trying", model, Math.round(performance.now() - started));
