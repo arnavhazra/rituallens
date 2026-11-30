@@ -12,8 +12,8 @@ export const VISION_CHAIN = [
 ];
 export const TEXT_CHAIN = [
   "google/gemma-4-26b-a4b-it:free",
-  "nvidia/nemotron-3.5-super-vl:free",
-  "nvidia/nemotron-3.5-lightning:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "baidu/ernie-5.5-flash-preview:free",
   "openrouter/free",
 ];
 
@@ -39,16 +39,24 @@ async function callOpenRouter(
   messages: ChatMessage[],
   apiKey: string
 ): Promise<string> {
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${apiKey}`,
-      "http-referer": "https://rituallens.vercel.app",
-      "x-title": "RitualLens",
-    },
-    body: JSON.stringify({ model, messages, temperature: 0.2 }),
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15_000);
+  let res: Response;
+  try {
+    res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${apiKey}`,
+        "http-referer": "https://rituallens.vercel.app",
+        "x-title": "RitualLens",
+      },
+      body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 2048 }),
+      signal: ctrl.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) throw new Error(`openrouter ${res.status}`);
   const json = await res.json();
   const text = json?.choices?.[0]?.message?.content;
@@ -112,8 +120,10 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
   }
 
   const apiKey = opts.byokKey || process.env.OPENROUTER_API_KEY;
+  const deadline = started + 42_000; // stay well inside the 60s function budget
   if (apiKey) {
     for (const model of chain) {
+      if (performance.now() > deadline) break;
       // nemotron-3.5-lightning is text-only — never used for image input
       if (opts.vision && model.includes("lightning")) continue;
       for (let attempt = 0; attempt < 2; attempt++) {
