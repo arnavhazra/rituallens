@@ -18,8 +18,8 @@ test("navigation shell renders all four product routes", async ({ page }) => {
   for (const label of ["Rituals", "Live Agent & Ingest", "Sessionizer", "Eval & CI Gate"]) {
     await expect(page.locator(`text=${label}`).first()).toBeVisible();
   }
-  await expect(page.locator("text=Synthetic Demo Tenant")).toBeVisible();
-  await expect(page.locator("text=Local Scrubbing ON")).toBeVisible();
+  await expect(page.getByText("Synthetic Demo Tenant", { exact: true })).toBeVisible();
+  await expect(page.getByText("Local Scrubbing ON", { exact: true })).toBeVisible();
 });
 
 test("/agent renders collector posture and demo controls", async ({ page }) => {

@@ -118,7 +118,7 @@ export async function POST(req: Request) {
     await sql(
       `insert into discovered_sessions
          (dataset_id, method, actor_id, start_ts, end_ts, event_count, event_ids, trace_text, embedding, embedding_model)
-       values ($1,'hybrid',$2,$3,$4,$5,$6,$7,$8,$9::vector,$10)`,
+       values ($1,'hybrid',$2,$3,$4,$5,$6,$7,$8::vector,$9)`,
       [
         datasetId, s.actor_id, s.start_ts, s.end_ts, s.event_count, JSON.stringify(s.event_ids),
         s.trace_text, s.centroid ? toVectorLiteral(s.centroid) : null, "mixed-spaces-see-events",
