@@ -52,8 +52,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-2.5">
-              <span className="badge badge-cyan hidden sm:inline-flex"><span className="livedot" />Synthetic Demo Tenant</span>
-              <span className="badge badge-pass hidden md:inline-flex">Local Scrubbing ON</span>
+              <span className="hidden sm:inline-flex"><span className="badge badge-cyan"><span className="livedot" />Synthetic Demo Tenant</span></span>
+              <span className="hidden md:inline-flex"><span className="badge badge-pass">Local Scrubbing ON</span></span>
               <button className="btn !py-1.5 !text-xs" onClick={() => setSettingsOpen(true)}>BYOK</button>
               <button className="btn !py-1.5 !text-xs" onClick={() => setArchOpen(true)}>Architecture</button>
             </div>
