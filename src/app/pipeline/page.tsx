@@ -59,6 +59,8 @@ export default function PipelinePage() {
   const [chaos, setChaos] = useState({ interleaving: 0.3, pii: "medium", noise: "low" });
   const [chaosBusy, setChaosBusy] = useState(false);
   const [chaosResult, setChaosResult] = useState<string | null>(null);
+  const [expandedTrace, setExpandedTrace] = useState<string | null>(null);
+  const [tourHighlight, setTourHighlight] = useState(false);
 
   useEffect(() => {
     fetch("/api/bootstrap", { cache: "no-store" })
@@ -69,6 +71,26 @@ export default function PipelinePage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (sessionStorage.getItem("rituallens:tour:pipeline") !== "1") return;
+    let clearTimer: number | undefined;
+    const scrollTimer = window.setTimeout(() => {
+      sessionStorage.removeItem("rituallens:tour:pipeline");
+      setTourHighlight(true);
+      document.getElementById("hybrid-sessionizer-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      clearTimer = window.setTimeout(() => setTourHighlight(false), 9000);
+    }, 500);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      if (clearTimer) window.clearTimeout(clearTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!tourHighlight || !result?.hybrid) return;
+    document.getElementById("hybrid-sessionizer-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [tourHighlight, result?.hybrid]);
 
   async function rerun() {
     if (!datasetId) return;
@@ -197,47 +219,86 @@ export default function PipelinePage() {
 
       {/* side-by-side swimlanes */}
       {result?.naive && result?.hybrid && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          {(["naive", "hybrid"] as const).map((method) => {
-            const r = result[method]!;
-            return (
-              <div key={method} className="panel p-4 min-w-0">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-[13px] font-semibold font-mono">
-                    {method === "naive" ? "naive — contiguous time-gap fragments" : "hybrid — reconstructed non-contiguous threads"}
-                  </h3>
-                  <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={() => setSqlOpen(sqlOpen === method ? null : method)}>
-                    exact SQL {sqlOpen === method ? "▾" : "▸"}
-                  </button>
-                </div>
-                {sqlOpen === method && (
-                  <div className="mb-3">
-                    <pre className="sqlblock panel !bg-obsidian p-3 max-h-72 overflow-y-auto scrollthin">{r.sql}</pre>
-                    <p className="text-[10.5px] font-mono text-muted mt-1.5">
-                      latency {r.latencyMs}ms · {r.rowCount} rows · {result.hnsw_mode} · {result.iterative_scan}
-                    </p>
+        <section className="space-y-3" aria-label="Visual session swimlanes">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <h2 className="text-[12px] font-mono uppercase tracking-[0.14em] text-muted">visual session swimlanes</h2>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-mono text-muted/80">
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#06B6D4" }} />trigger</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#8b8b94" }} />ERP step</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#F59E0B" }} />spreadsheet</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#71717a" }} />comms</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#10B981" }} />terminal</span>
+            </div>
+          </div>
+          {tourHighlight && (
+            <div className="panel border-telemetry/45 px-3.5 py-2.5 text-[12px] text-muted leading-relaxed">
+              <span className="text-telemetry font-medium">Guided tour:</span> Hybrid SQL uses redacted entity anchors and on-device embeddings to stitch Slack interruptions back into the invoice workflow instead of splitting work at every time gap.
+            </div>
+          )}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            {(["naive", "hybrid"] as const).map((method) => {
+              const r = result[method]!;
+              return (
+                <div
+                  key={method}
+                  id={method === "hybrid" ? "hybrid-sessionizer-panel" : undefined}
+                  className={`panel p-4 min-w-0 ${tourHighlight && method === "hybrid" ? "ring-1 ring-telemetry/70 shadow-[0_0_24px_rgba(6,182,212,0.18)]" : ""}`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-[13px] font-semibold font-mono">
+                      {method === "naive" ? "naive — contiguous time-gap fragments" : "hybrid — reconstructed non-contiguous threads"}
+                    </h3>
+                    <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={() => setSqlOpen(sqlOpen === method ? null : method)}>
+                      exact SQL {sqlOpen === method ? "▾" : "▸"}
+                    </button>
                   </div>
-                )}
-                <div className="space-y-1 max-h-[440px] overflow-y-auto scrollthin">
-                  {r.sessions.map((s) => {
-                    const kind = actionKind(s.trace_text);
-                    const durMin = Math.round((new Date(s.end_ts).getTime() - new Date(s.start_ts).getTime()) / 60000);
-                    return (
-                      <div key={s.session_key + s.actor_id} className="flex items-center gap-2.5 bg-obsidian rounded-md px-2.5 py-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: KIND_COLORS[kind] }} />
-                        <div className="min-w-0 flex-1">
-                          <TimelineLane trace={s.trace_text} />
-                          <div className="text-[9.5px] font-mono text-muted">{s.actor_id} · {s.event_count} event{s.event_count === 1 ? "" : "s"} · {durMin}m · key {s.session_key}</div>
+                  {sqlOpen === method && (
+                    <div className="mb-3">
+                      <pre className="sqlblock panel !bg-obsidian p-3 max-h-72 overflow-y-auto scrollthin">{r.sql}</pre>
+                      <p className="text-[10.5px] font-mono text-muted mt-1.5">
+                        latency {r.latencyMs}ms · {r.rowCount} rows · {result.hnsw_mode} · {result.iterative_scan}
+                      </p>
+                    </div>
+                  )}
+                  <div className="space-y-1 max-h-[440px] overflow-y-auto scrollthin">
+                    {r.sessions.map((s) => {
+                      const kind = actionKind(s.trace_text);
+                      const durMin = Math.round((new Date(s.end_ts).getTime() - new Date(s.start_ts).getTime()) / 60000);
+                      const rowKey = `${s.session_key}:${s.actor_id}`;
+                      const expanded = expandedTrace === rowKey;
+                      return (
+                        <div
+                          key={rowKey}
+                          role="button"
+                          tabIndex={0}
+                          aria-expanded={expanded}
+                          className="group flex items-start gap-2.5 bg-obsidian rounded-md px-2.5 py-1.5 cursor-pointer border border-transparent hover:border-edge focus:outline-none focus:border-telemetry"
+                          onClick={() => setExpandedTrace(expanded ? null : rowKey)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setExpandedTrace(expanded ? null : rowKey);
+                            }
+                          }}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full shrink-0 mt-2" style={{ background: KIND_COLORS[kind] }} />
+                          <div className="min-w-0 flex-1">
+                            <TimelineLane trace={s.trace_text} />
+                            <div className={`${expanded ? "block" : "hidden group-hover:block"} mt-1 text-[10px] font-mono text-muted whitespace-normal break-words leading-relaxed`}>
+                              {s.trace_text.split(" > ").join(" → ")}
+                            </div>
+                            <div className="text-[9.5px] font-mono text-muted mt-1">{s.actor_id} · {s.event_count} event{s.event_count === 1 ? "" : "s"} · {durMin}m · key {s.session_key}</div>
+                          </div>
+                          <span className="badge !text-[9px] shrink-0" style={{ color: KIND_COLORS[kind] }}>{kind}</span>
                         </div>
-                        <span className="badge !text-[9px] shrink-0" style={{ color: KIND_COLORS[kind] }}>{kind}</span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );
@@ -269,9 +330,7 @@ function TimelineLane({ trace }: { trace: string }) {
           </div>
         ))}
       </div>
-      <div className="flex items-center gap-2 mt-1 text-[8.5px] font-mono text-muted/70">
-        <span className="text-telemetry">trigger</span><span>ERP step</span><span className="text-bottleneck">spreadsheet</span><span>comms</span><span className="text-pass">terminal</span>
-      </div>
+      <div className="sr-only">{actions.join(" → ")}</div>
     </div>
   );
 }

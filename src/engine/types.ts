@@ -83,6 +83,17 @@ export interface EvalGateResult {
   metrics: EvalMetrics;
 }
 
+export interface DfgNodeEvidence {
+  event_id: string;
+  ts: string;
+  app_name: string;
+  app_bundle_id: string;
+  ax_role: string;
+  ui_element_hint: string;
+  window_title_redacted: string;
+  step_trace: string[];
+}
+
 export interface DfgNode {
   id: string;
   action: string;
@@ -90,6 +101,7 @@ export interface DfgNode {
   frequency: number;
   medianDwellMs: number;
   apps: string[];
+  evidence: DfgNodeEvidence[];
 }
 
 export interface DfgEdge {

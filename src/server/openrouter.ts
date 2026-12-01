@@ -16,6 +16,9 @@ export const TEXT_CHAIN = [
   "google/gemma-4-26b-a4b-it:free",
 ];
 
+const DEFAULT_PER_MODEL_TIMEOUT_MS = 4_500;
+const DEFAULT_MAX_TOTAL_MS = 8_500;
+
 export type Provenance =
   | { kind: "live"; model: string }
   | { kind: "cache"; model: string }
@@ -37,34 +40,30 @@ async function callOpenRouter(
   model: string,
   messages: ChatMessage[],
   apiKey: string,
-  timeoutMs = 12_000
+  timeoutMs = 4_500
 ): Promise<string> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  let res: Response;
   try {
-    res = await Promise.race([
-      fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${apiKey}`,
-          "http-referer": "https://rituallens.vercel.app",
-          "x-title": "RitualLens",
-        },
-        body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 6144 }),
-        signal: ctrl.signal,
-      }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("attempt timeout")), timeoutMs)),
-    ]);
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${apiKey}`,
+        "http-referer": "https://rituallens.vercel.app",
+        "x-title": "RitualLens",
+      },
+      body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 6144 }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`openrouter ${res.status}`);
+    const json = await res.json();
+    const text = json?.choices?.[0]?.message?.content;
+    if (typeof text !== "string" || !text.trim()) throw new Error("empty completion");
+    return text;
   } finally {
     clearTimeout(timer);
   }
-  if (!res.ok) throw new Error(`openrouter ${res.status}`);
-  const json = await res.json();
-  const text = json?.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || !text.trim()) throw new Error("empty completion");
-  return text;
 }
 
 function stripFences(text: string): string {
@@ -129,19 +128,20 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
   }
 
   const apiKey = opts.byokKey || process.env.OPENROUTER_API_KEY;
-  const perModelTimeoutMs = opts.perModelTimeoutMs ?? 12_000;
+  const perModelTimeoutMs = opts.perModelTimeoutMs ?? DEFAULT_PER_MODEL_TIMEOUT_MS;
   const maxModels = opts.maxModels ?? chain.length;
-  const deadline = started + (opts.maxTotalMs ?? 30_000); // stay well inside the 60s function budget
+  const deadline = started + (opts.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS); // stay well inside the 60s function budget
   if (apiKey) {
     for (const model of chain.slice(0, maxModels)) {
-      if (performance.now() > deadline) break;
+      let remainingBudgetMs = deadline - performance.now();
+      if (remainingBudgetMs <= 0) break;
       // nemotron-3.5-lightning is text-only — never used for image input
       if (opts.vision && model.includes("lightning")) continue;
       for (let attempt = 0; attempt < 2; attempt++) {
-        if (performance.now() > deadline) break;
+        remainingBudgetMs = deadline - performance.now();
+        if (remainingBudgetMs <= 0) break;
         try {
-          const remainingMs = Math.max(750, deadline - performance.now());
-          const raw = await callOpenRouter(model, opts.messages, apiKey, Math.min(perModelTimeoutMs, remainingMs));
+          const raw = await callOpenRouter(model, opts.messages, apiKey, Math.min(perModelTimeoutMs, remainingBudgetMs));
           const cleaned = stripFences(opts.repair ? opts.repair(raw) : raw);
           const parsed = opts.schema.safeParse(JSON.parse(cleaned));
           if (!parsed.success) {

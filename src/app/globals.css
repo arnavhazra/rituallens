@@ -79,6 +79,12 @@ html, body {
   overflow-x: auto;
   color: #c4c4cc;
 }
+.sqlblock-wrap {
+  white-space: pre-wrap;
+  overflow-x: visible;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
 
 .segmented {
   display: inline-flex;

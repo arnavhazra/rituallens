@@ -20,15 +20,51 @@ interface Dataset {
 }
 
 const METRIC_LABELS: { key: string; label: string; fmt?: (v: number) => string; gate?: string }[] = [
-  { key: "hybrid_bcubed_f1", label: "B-Cubed Thread F1 (hybrid)", gate: "≥ 0.80" },
-  { key: "naive_bcubed_f1", label: "B-Cubed Thread F1 (naive)" },
+  { key: "hybrid_bcubed_f1", label: "B-Cubed Thread F1 (Hybrid)", gate: "≥ 0.80" },
+  { key: "naive_bcubed_f1", label: "B-Cubed Thread F1 (Naive)" },
   { key: "hybrid_boundary_f1", label: "Switch Boundary F1" },
-  { key: "hybrid_dl_similarity", label: "Damerau-Levenshtein Sim" },
+  { key: "hybrid_dl_similarity", label: "Sequence Similarity (DL)" },
   { key: "hybrid_ari", label: "Pairwise ARI" },
   { key: "variant_recall", label: "Variant Recall" },
   { key: "schema_adherence", label: "Schema Adherence" },
-  { key: "pii_leakage_rate", label: "PII Leakage Rate", gate: "= 0 (hard gate)" },
+  { key: "pii_leakage_rate", label: "PII Leakage Rate", fmt: (v) => v.toFixed(3), gate: "= 0 (hard gate)" },
+  { key: "avg_latency_ms", label: "Avg Sessionize Latency (ms)", fmt: (v) => v.toFixed(1) },
 ];
+
+const REGRESSION_METRIC_LABELS: Record<string, string> = {
+  hybrid_bcubed_f1: "B-Cubed Thread F1 (Hybrid)",
+  naive_bcubed_f1: "B-Cubed Thread F1 (Naive)",
+  hybrid_bcubed_precision: "B-Cubed Precision (Hybrid)",
+  naive_bcubed_precision: "B-Cubed Precision (Naive)",
+  hybrid_bcubed_recall: "B-Cubed Recall (Hybrid)",
+  naive_bcubed_recall: "B-Cubed Recall (Naive)",
+  hybrid_boundary_f1: "Switch Boundary F1",
+  naive_boundary_f1: "Switch Boundary F1 (Naive)",
+  hybrid_dl_similarity: "Sequence Similarity (DL)",
+  naive_dl_similarity: "Sequence Similarity (DL · Naive)",
+  hybrid_ari: "Pairwise ARI",
+  naive_ari: "Pairwise ARI (Naive)",
+  variant_recall: "Variant Recall",
+  schema_adherence: "Schema Adherence",
+  pii_leakage_rate: "PII Leakage Rate",
+  avg_latency_ms: "Avg Sessionize Latency (ms)",
+  marginal_cost_per_1k: "Marginal Cost per 1k Events",
+};
+
+function metricCaption(key: string, avg: number, naiveAvg: number): string {
+  if (key === "hybrid_bcubed_f1") {
+    return `${Math.round(avg * 100)}% accuracy reconnecting interrupted tasks vs. ${Math.round(naiveAvg * 100)}% with naive time-gaps`;
+  }
+  if (key === "naive_bcubed_f1") return "Baseline accuracy when work is split only by inactivity gaps";
+  if (key === "hybrid_boundary_f1") return "How accurately app and thread switches are detected";
+  if (key === "hybrid_dl_similarity") return "How closely reconstructed step order matches the real workflow";
+  if (key === "hybrid_ari") return "How often pairs of events are grouped into the correct thread";
+  if (key === "variant_recall") return "Share of real workflow variants discovered instead of forced into one path";
+  if (key === "schema_adherence") return "Share of telemetry rows that satisfy the canonical ingestion contract";
+  if (key === "pii_leakage_rate") return "Sensitive data detected after local redaction — this must stay at zero";
+  if (key === "avg_latency_ms") return "Average database time to reconstruct sessions; lower is faster";
+  return "";
+}
 
 export default function EvalsPage() {
   const [runs, setRuns] = useState<EvalRun[]>([]);
@@ -130,13 +166,17 @@ export default function EvalsPage() {
         {METRIC_LABELS.map((m) => {
           const values = latest.map((r) => r.metrics[m.key]).filter((v) => v != null);
           const avg = values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
+          const naiveValues = latest.map((r) => r.metrics.naive_bcubed_f1).filter((v) => v != null);
+          const naiveAvg = naiveValues.length ? naiveValues.reduce((a, b) => a + b, 0) / naiveValues.length : 0;
           const bad = m.key === "pii_leakage_rate" ? avg > 0 : m.key === "hybrid_bcubed_f1" ? avg < 0.8 : false;
+          const caption = metricCaption(m.key, avg, naiveAvg);
           return (
             <div key={m.key} className="panel px-3.5 py-3">
               <div className={`text-xl font-semibold font-mono ${bad ? "text-pii" : m.key === "pii_leakage_rate" || m.key === "hybrid_bcubed_f1" ? "text-pass" : ""}`}>
-                {avg.toFixed(m.key.includes("rate") ? 3 : 2)}
+                {m.fmt ? m.fmt(avg) : avg.toFixed(2)}
               </div>
               <div className="text-[10.5px] text-muted mt-0.5">{m.label}</div>
+              {caption && <div className="text-[9.5px] text-muted/75 mt-1 leading-snug">{caption}</div>}
               {m.gate && <div className="text-[9.5px] font-mono text-muted/60 mt-0.5">gate: {m.gate}</div>}
             </div>
           );
@@ -184,7 +224,7 @@ export default function EvalsPage() {
               <input type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="w-full accent-cyan-500" />
             </div>
             <button className="btn btn-primary w-full justify-center" onClick={runExperiment} disabled={busy || !datasetId}>
-              {busy ? "running eval…" : "Run experiment + insert eval_runs row"}
+              {busy ? "running eval…" : "Run Evaluation Benchmark"}
             </button>
             {fresh && (
               <div className={`panel !bg-obsidian p-3 font-mono text-[11.5px] ${fresh.gates.pass ? "text-pass" : "text-pii"}`}>
@@ -240,14 +280,14 @@ export default function EvalsPage() {
           ))}
         </div>
         {runA && runB && (
-          <div className="overflow-x-auto scrollthin">
-            <table className="w-full text-[11.5px] font-mono">
+          <div className="overflow-x-auto scrollthin -mx-1 px-1">
+            <table className="w-full min-w-0 sm:min-w-[540px] text-[10px] sm:text-[11px] font-mono">
               <thead>
                 <tr className="text-muted text-left border-b border-edge">
-                  <th className="py-1.5 pr-4">metric</th>
-                  <th className="py-1.5 pr-4">A</th>
-                  <th className="py-1.5 pr-4">B</th>
-                  <th className="py-1.5">Δ</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 font-medium">Metric</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 font-medium">A</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 font-medium">B</th>
+                  <th className="py-1.5 pr-1 font-medium text-right">Δ</th>
                 </tr>
               </thead>
               <tbody>
@@ -258,16 +298,16 @@ export default function EvalsPage() {
                   const bad = k === "pii_leakage_rate" ? d > 0 : d < 0;
                   return (
                     <tr key={k} className="border-b border-edge/40">
-                      <td className="py-1.5 pr-4 text-muted">{k}</td>
-                      <td className="py-1.5 pr-4">{typeof a === "number" ? a.toFixed(3) : "—"}</td>
-                      <td className="py-1.5 pr-4">{typeof b === "number" ? b.toFixed(3) : "—"}</td>
-                      <td className={`py-1.5 ${bad ? "text-pii" : "text-pass"}`}>{d >= 0 ? "+" : ""}{d.toFixed(3)}</td>
+                      <td className="py-1.5 pr-2 sm:pr-3 text-muted min-w-[112px] sm:min-w-[190px] break-words">{REGRESSION_METRIC_LABELS[k] ?? k.replace(/_/g, " ")}</td>
+                      <td className="py-1.5 pr-2 sm:pr-3 whitespace-nowrap w-[52px] sm:w-[70px]">{typeof a === "number" ? a.toFixed(3) : "—"}</td>
+                      <td className="py-1.5 pr-2 sm:pr-3 whitespace-nowrap w-[52px] sm:w-[70px]">{typeof b === "number" ? b.toFixed(3) : "—"}</td>
+                      <td className={`py-1.5 pr-1 text-right whitespace-nowrap min-w-[50px] sm:min-w-[58px] ${bad ? "text-pii" : "text-pass"}`}>{d >= 0 ? "+" : ""}{d.toFixed(3)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            <p className="text-[10.5px] font-mono text-muted mt-2">
+            <p className="text-[10.5px] font-mono text-muted mt-2 break-words">
               config A: gap {runA.config.inactivity_gap_seconds}s / thr {runA.config.stitch_threshold} — config B: gap {runB.config.inactivity_gap_seconds}s / thr {runB.config.stitch_threshold}
             </p>
           </div>

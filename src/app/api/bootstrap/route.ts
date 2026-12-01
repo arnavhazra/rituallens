@@ -42,8 +42,9 @@ export async function GET() {
       []
     );
     const allEvents = await runner.query<{
-      id: string; ts: string; canonical_action: string; app_name: string; ui_element_hint: string; idle_ms: number;
-    }>(`select id, ts, canonical_action, app_name, ui_element_hint, idle_ms from raw_events order by ts`, []);
+      id: string; ts: string; canonical_action: string; app_name: string; app_bundle_id: string; ax_role: string;
+      window_title_redacted: string; ui_element_hint: string; idle_ms: number;
+    }>(`select id, ts, canonical_action, app_name, app_bundle_id, ax_role, window_title_redacted, ui_element_hint, idle_ms from raw_events order by ts`, []);
     const eventById = new Map(allEvents.map((e) => [e.id, e]));
 
     const clusterPayloads = [];

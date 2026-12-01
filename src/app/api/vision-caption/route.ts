@@ -58,6 +58,8 @@ export async function POST(req: Request) {
       visible_apps: [],
       action_in_progress: "unknown",
     }),
+    perModelTimeoutMs: 12_000,
+    maxTotalMs: 30_000,
   });
 
   // image data is never persisted — only the validated caption text leaves this route

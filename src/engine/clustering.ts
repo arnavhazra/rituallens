@@ -1,6 +1,6 @@
 // Ritual clustering + live Directly-Follows Graph construction.
 // React Flow is only the renderer — all graph math lives here.
-import type { DfgPayload, DfgNode, DfgEdge } from "./types";
+import type { DfgPayload, DfgNode, DfgEdge, DfgNodeEvidence } from "./types";
 
 export interface SessionEvent {
   id: string;
@@ -9,6 +9,9 @@ export interface SessionEvent {
   app_name: string;
   ui_element_hint: string;
   idle_ms: number;
+  app_bundle_id?: string;
+  ax_role?: string;
+  window_title_redacted?: string;
 }
 
 export interface SessionWithEvents {
@@ -68,12 +71,30 @@ export interface DfgOptions {
 
 export function buildDfg(sessions: SessionWithEvents[], opts?: DfgOptions): DfgPayload {
   const nodeFreq = new Map<string, { count: number; dwells: number[]; apps: Set<string> }>();
+  const evidenceByAction = new Map<string, DfgNodeEvidence[]>();
   const edgeCounts = new Map<string, { count: number; total: number }>();
   const edgeTransitionMs = new Map<string, number[]>();
   const outTotals = new Map<string, number>();
 
   for (const s of sessions) {
     const trace = canonicalTrace(s.events);
+    for (const e of s.events) {
+      if (!e.canonical_action) continue;
+      const evidence = evidenceByAction.get(e.canonical_action) ?? [];
+      if (evidence.length < 4) {
+        evidence.push({
+          event_id: e.id,
+          ts: e.ts,
+          app_name: e.app_name,
+          app_bundle_id: e.app_bundle_id ?? "",
+          ax_role: e.ax_role ?? "",
+          ui_element_hint: e.ui_element_hint,
+          window_title_redacted: e.window_title_redacted ?? "",
+          step_trace: [...trace],
+        });
+        evidenceByAction.set(e.canonical_action, evidence);
+      }
+    }
     // dwell: time from this event to the next within the session
     const dwellByAction = new Map<string, number[]>();
     for (let i = 0; i < s.events.length; i++) {
@@ -122,6 +143,7 @@ export function buildDfg(sessions: SessionWithEvents[], opts?: DfgOptions): DfgP
     frequency: v.count,
     medianDwellMs: median(v.dwells),
     apps: [...v.apps],
+    evidence: evidenceByAction.get(action) ?? [],
   }));
 
   const edges: DfgEdge[] = [...edgeCounts.entries()].map(([key, v]) => {

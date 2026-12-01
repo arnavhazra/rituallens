@@ -146,6 +146,11 @@ describe("dfg construction", () => {
     expect(dfg.edges[0].pct).toBe(1);
     expect(dfg.edges[0].kind).toBe("golden");
     expect(dfg.nodes.find((n) => n.id === "invoice_open")?.medianDwellMs).toBe(60000);
+    expect(dfg.nodes.find((n) => n.id === "invoice_open")?.evidence[0]).toMatchObject({
+      event_id: "1",
+      app_name: "NetSuite",
+      step_trace: ["invoice_open", "review_lines", "approve"],
+    });
   });
 
   it("canonicalTrace collapses consecutive duplicates", () => {
