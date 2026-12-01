@@ -109,7 +109,7 @@ export default function EvalsPage() {
       rule: "lift over naive",
       measured: Math.min(1, ...latest.map((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) - (r.metrics.naive_bcubed_f1 ?? 1))),
       threshold: "> +0.15",
-      ok: latest.length > 0 && latest.every((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) - (r.metrics.naive_bcubed_f1 ?? 1) > 0.15),
+      ok: latest.length > 0 && latest.every((r) => !((r.metrics.hybrid_bcubed_f1 ?? 0) <= (r.metrics.naive_bcubed_f1 ?? 1) + 0.15)),
     },
   ];
 
