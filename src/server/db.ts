@@ -8,8 +8,26 @@ export function getDatabaseUrl(): string {
   return url;
 }
 
+let pgClient: { query: (t: string, p?: unknown[]) => Promise<{ rows: unknown[] }> } | null = null;
+
 export function makeRunner(): SqlRunner {
-  const sql = neon(getDatabaseUrl());
+  const url = getDatabaseUrl();
+  if (!url.includes("neon.tech") && !url.includes("neon.build")) {
+    // Plain Postgres (CI service containers, local dev): use the pg driver.
+    return {
+      async query<T>(text: string, params?: unknown[]): Promise<T[]> {
+        if (!pgClient) {
+          const pg = await import("pg");
+          const client = new pg.default.Client({ connectionString: url });
+          await client.connect();
+          pgClient = client;
+        }
+        const res = await pgClient.query(text, params as never[]);
+        return res.rows as T[];
+      },
+    };
+  }
+  const sql = neon(url);
   return {
     async query<T>(text: string, params?: unknown[]): Promise<T[]> {
       const rows = await sql(text, (params ?? []) as never[]);
