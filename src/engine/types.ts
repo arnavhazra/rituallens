@@ -98,6 +98,7 @@ export interface DfgEdge {
   count: number;
   pct: number;
   kind: "golden" | "exception" | "shadow";
+  medianTransitionMs?: number;
 }
 
 export interface DfgPayload {

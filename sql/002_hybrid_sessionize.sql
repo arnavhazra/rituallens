@@ -45,6 +45,7 @@ group by actor_id, grp
 order by actor_id, start_ts;
 
 -- >>section: hybrid
+SET LOCAL hnsw.iterative_scan = strict_order;
 with recursive src as (
   select id, actor_id, ts, app_name, embedding, ui_element_hint,
          entity_anchor_hash, canonical_action

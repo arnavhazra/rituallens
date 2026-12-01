@@ -6,7 +6,7 @@ import { ngramEmbed } from "@/engine/embeddings";
 
 let worker: Worker | null = null;
 let seq = 0;
-const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: unknown) => void }>();
+const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: unknown) => void; onProgress?: (p: unknown) => void }>();
 
 function getWorker(): Worker | null {
   if (typeof window === "undefined") return null;
@@ -17,6 +17,10 @@ function getWorker(): Worker | null {
         const { id, ok, ...rest } = ev.data;
         const p = pending.get(id);
         if (!p) return;
+        if (rest.type === "progress") {
+          p.onProgress?.(rest.progress);
+          return;
+        }
         pending.delete(id);
         if (ok) p.resolve(rest);
         else p.reject(new Error(rest.error ?? "worker error"));
@@ -28,12 +32,12 @@ function getWorker(): Worker | null {
   return worker;
 }
 
-function call<T>(kind: string, payload: object, timeoutMs = 60_000): Promise<T> {
+function call<T>(kind: string, payload: object, timeoutMs = 60_000, onProgress?: (p: unknown) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     const w = getWorker();
     if (!w) return reject(new Error("worker unavailable"));
     const id = ++seq;
-    pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+    pending.set(id, { resolve: resolve as (v: unknown) => void, reject, onProgress });
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error("worker timeout"));
@@ -42,6 +46,7 @@ function call<T>(kind: string, payload: object, timeoutMs = 60_000): Promise<T> 
     pending.set(id, {
       resolve: (v) => { clearTimeout(timer); origResolve(v); },
       reject: (e) => { clearTimeout(timer); reject(e); },
+      onProgress,
     });
     w.postMessage({ id, kind, ...payload });
   });
@@ -69,9 +74,9 @@ export interface NerEntity {
   score: number;
 }
 
-export async function nerInit(): Promise<{ ok: boolean; latencyMs: number }> {
+export async function nerInit(onProgress?: (p: unknown) => void): Promise<{ ok: boolean; latencyMs: number }> {
   try {
-    const res = await call<{ latencyMs: number }>("ner-init", {}, 180_000);
+    const res = await call<{ latencyMs: number }>("ner-init", {}, 180_000, onProgress);
     return { ok: true, latencyMs: res.latencyMs };
   } catch {
     return { ok: false, latencyMs: 0 };

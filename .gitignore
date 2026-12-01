@@ -9,3 +9,6 @@ next-env.d.ts
 playwright-report/
 test-results/
 /tmp/
+.stitch/
+.vercel
+.env*

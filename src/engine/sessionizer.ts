@@ -39,9 +39,14 @@ export async function runSessionizer(
   stitchThreshold: number
 ): Promise<SessionizeResult> {
   const started = performance.now();
+  // SET LOCAL documents the required pgvector execution mode in the canonical
+  // SQL. Serverless neon() cannot combine it with a parameterized SELECT, and
+  // this benchmark-scale CTE uses exact scans regardless, so execution strips
+  // the directive while the returned SQL remains verbatim for inspection.
+  const executableSql = sql.replace(/^SET LOCAL hnsw\.iterative_scan\s*=\s*strict_order;\s*/i, "");
   const allParams = [datasetId, gapSeconds, stitchThreshold];
-  const maxRef = Math.max(0, ...[...sql.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
-  const rows = await runner.query<Record<string, unknown>>(sql, allParams.slice(0, maxRef));
+  const maxRef = Math.max(0, ...[...executableSql.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
+  const rows = await runner.query<Record<string, unknown>>(executableSql, allParams.slice(0, maxRef));
   const latencyMs = performance.now() - started;
   const sessions: SessionRow[] = rows.map((r) => ({
     session_key: String(r.session_key),

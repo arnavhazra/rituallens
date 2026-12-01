@@ -10,7 +10,8 @@ import { readFileSync } from "node:fs";
 import { RITUAL_TEMPLATES, generateDataset, scrubGenerated } from "../src/engine/synthetic";
 import { embedTexts } from "../src/engine/embeddings";
 import { parseSqlSections, runSessionizer } from "../src/engine/sessionizer";
-import { inferRitualKey, synthesizeSop, synthesizeBlueprint, RITUAL_DEFS } from "../src/server/rituals";
+import { inferRitualKey, synthesizeSop, synthesizeBlueprint, RITUAL_DEFS, sopSynthesisMessages } from "../src/server/rituals";
+import { llmCacheKey, TEXT_CHAIN } from "../src/server/openrouter";
 import { evaluateDataset } from "../src/server/evaluate";
 import { makeRunner, toVectorLiteral } from "../src/server/db";
 
@@ -156,6 +157,16 @@ phase("connected");
         ]
       );
       const clusterId = (ins[0] as { id: string }).id;
+      const cacheKey = llmCacheKey({
+        task: `sop-synthesize:${key}`,
+        promptVersion: "sop-v1",
+        messages: sopSynthesisMessages(key, { sessions: agg.sessions, weeklyHours }),
+        chain: TEXT_CHAIN,
+      });
+      await sql(
+        `insert into llm_cache (cache_key, model, response) values ($1,$2,$3) on conflict (cache_key) do nothing`,
+        [cacheKey, "deterministic-local-seed", JSON.stringify(sop)]
+      );
       // link sessions to cluster: sessions whose events hit key actions
       await sql(
         `update discovered_sessions ds set cluster_id = $1

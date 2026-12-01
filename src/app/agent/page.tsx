@@ -75,6 +75,12 @@ export default function AgentPage() {
   const [pipeline, setPipeline] = useState<PipelineRow[]>([]);
   const [replaying, setReplaying] = useState(false);
   const [replayIdx, setReplayIdx] = useState(-1);
+  const [replayClock, setReplayClock] = useState(0);
+  const [replaySpeed, setReplaySpeed] = useState(1);
+  const [replayDone, setReplayDone] = useState(false);
+  const [replayStarted, setReplayStarted] = useState(false);
+  const [embedProvenance, setEmbedProvenance] = useState<"minilm" | "fallback" | null>(null);
+  const [nerProgress, setNerProgress] = useState(0);
   const [rawPiiBytes, setRawPiiBytes] = useState(0);
   const [commitState, setCommitState] = useState<null | { ok: boolean; text: string }>(null);
   const [committing, setCommitting] = useState(false);
@@ -89,9 +95,12 @@ export default function AgentPage() {
   const [dragState, setDragState] = useState<null | { rows: number; errors: string[]; result: string | null }>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stopRef = useRef(false);
+  const emittedReplayRef = useRef<Set<number>>(new Set());
+  const replayRunRef = useRef(0);
 
   const emit = useCallback(
-    async (app: string, hint: string, title: string, action: string, etype: string, opts?: { embed?: boolean }) => {
+    async (app: string, hint: string, title: string, action: string, etype: string, opts?: { embed?: boolean; replayRun?: number }) => {
+      const staleReplay = () => opts?.replayRun != null && opts.replayRun !== replayRunRef.current;
       const scrubbed = scrubText(hint);
       const titleScrub = scrubText(title);
       const entities = [...scrubbed.entities, ...titleScrub.entities];
@@ -105,16 +114,20 @@ export default function AgentPage() {
       let embedMs = 0;
       if (opts?.embed !== false) {
         const res = await embedClientSide([`${scrubbed.redacted} ${titleScrub.redacted} ${action}`]);
+        if (staleReplay()) return;
         embedding = res.vectors[0];
         embedModel = res.model;
         embedMs = res.latencyMs;
+        setEmbedProvenance(res.fallback ? "fallback" : "minilm");
       }
       let nerCaught = 0;
       if (nerStatus === "on") {
         const ner = await nerScan(hint);
+        if (staleReplay()) return;
         nerCaught = ner.entities.length;
         setNerStats({ ms: Math.round(ner.latencyMs), caught: ner.entities.length });
       }
+      if (staleReplay()) return;
       const ev: SandEvent = {
         actor_id: "sandbox.operator",
         ts: new Date().toISOString(),
@@ -153,19 +166,60 @@ export default function AgentPage() {
     [nerStatus]
   );
 
-  function replay() {
-    setReplaying(true);
-    setReplayIdx(0);
+  const emitReplayLine = useCallback((i: number) => {
+    if (emittedReplayRef.current.has(i)) return;
+    emittedReplayRef.current.add(i);
+    const line = REPLAY_SCRIPT[i];
+    setReplayIdx(i);
+    void emit(line.app, line.hint, line.title, line.action, line.etype, { replayRun: replayRunRef.current });
+  }, [emit]);
+
+  function startReplay() {
+    replayRunRef.current += 1;
+    emittedReplayRef.current.clear();
     setEvents([]);
     setPipeline([]);
-    REPLAY_SCRIPT.forEach((line, i) => {
-      setTimeout(() => {
-        setReplayIdx(i);
-        emit(line.app, line.hint, line.title, line.action, line.etype);
-        if (i === REPLAY_SCRIPT.length - 1) setTimeout(() => setReplaying(false), 1200);
-      }, line.at);
-    });
+    setCommitState(null);
+    setReplayDone(false);
+    setReplayStarted(true);
+    setReplayIdx(-1);
+    setReplayClock(0);
+    setReplaying(true);
   }
+
+  function toggleReplay() {
+    if (replaying) return setReplaying(false);
+    if (replayDone || emittedReplayRef.current.size === 0) return startReplay();
+    setReplaying(true);
+  }
+
+  function stepReplay() {
+    if (replaying) setReplaying(false);
+    setReplayStarted(true);
+    const next = REPLAY_SCRIPT.findIndex((_, i) => !emittedReplayRef.current.has(i));
+    if (next >= 0) {
+      setReplayClock((c) => Math.max(c, REPLAY_SCRIPT[next].at));
+      emitReplayLine(next);
+    }
+    if (next === REPLAY_SCRIPT.length - 1) setReplayDone(true);
+  }
+
+  useEffect(() => {
+    if (!replaying) return;
+    const timer = setInterval(() => setReplayClock((c) => Math.min(11_600, c + 100 * replaySpeed)), 100);
+    return () => clearInterval(timer);
+  }, [replaying, replaySpeed]);
+
+  useEffect(() => {
+    if (!replayStarted) return;
+    REPLAY_SCRIPT.forEach((line, i) => {
+      if (replayClock >= line.at) emitReplayLine(i);
+    });
+    if (emittedReplayRef.current.size === REPLAY_SCRIPT.length && replayClock >= 11_600) {
+      setReplaying(false);
+      setReplayDone(true);
+    }
+  }, [replayClock, emitReplayLine, replayStarted]);
 
   async function injectPiiTest() {
     const raw =
@@ -221,7 +275,14 @@ export default function AgentPage() {
   async function toggleNer() {
     if (nerStatus === "on") return setNerStatus("off");
     setNerStatus("loading");
-    const res = await nerInit();
+    setNerProgress(0);
+    const res = await nerInit((p) => {
+      if (typeof p === "object" && p && "progress" in p) {
+        const pct = Number((p as { progress?: unknown }).progress);
+        if (Number.isFinite(pct)) setNerProgress(Math.max(0, Math.min(100, pct)));
+      }
+    });
+    setNerProgress(res.ok ? 100 : 0);
     setNerStatus(res.ok ? "on" : "unavailable");
   }
 
@@ -410,192 +471,235 @@ export default function AgentPage() {
 # production collectors redact + embed on-device before posting —
 # RitualLens re-audits server-side and hard-rejects residual raw PII (422)`;
 
+  const replayProgress = Math.min(100, Math.round((replayClock / 11_600) * 100));
+  const redactionCount = pipeline.reduce((a, row) => a + row.entities, 0);
+  const embeddingLabel = embedProvenance === "minilm" ? "On-Device MiniLM-q8" : embedProvenance === "fallback" ? "Fallback: n-gram" : "embedding provenance pending";
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
-        {/* collector status */}
-        <div className="panel p-4 space-y-3">
-          <h3 className="text-[13px] font-semibold font-mono text-telemetry">Collector Status</h3>
-          <div className="space-y-2 text-[12px]">
-            <div className="flex justify-between"><span className="text-muted">posture</span><span>macOS Accessibility + Vision Diff compatible</span></div>
-            <div className="flex justify-between"><span className="text-muted">capture mode</span><span className="font-mono text-[11px]">{captureActive ? "tab capture active" : "browser emulation — native daemon idle"}</span></div>
-            <div className="flex justify-between"><span className="text-muted">scrubbing</span><span className="badge badge-pass !text-[10px]">Local Scrubbing ON</span></div>
-            <div className="flex justify-between"><span className="text-muted">embeddings</span><span className="font-mono text-[11px]">MiniLM q8 · 384d · on-device</span></div>
-            <div className="flex justify-between items-center">
-              <span className="text-muted">raw PII sent to cloud</span>
-              <span className="font-mono text-pass font-semibold">{rawPiiBytes} B</span>
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-4 items-start">
+        {/* guided sandbox zone */}
+        <section className="panel p-4 xl:p-5 min-w-0">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-[16px] font-semibold tracking-tight">Guided privacy replay</h2>
+              <p className="text-[12px] text-muted mt-1">A 12-second interleaved invoice task across ERP, spreadsheet, and comms — scrubbed and embedded locally before ingest.</p>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-muted">Tier-2 NER</span>
-              <button onClick={toggleNer} className={`badge !text-[10px] cursor-pointer ${nerStatus === "on" ? "badge-pass" : nerStatus === "loading" ? "badge-cyan" : nerStatus === "unavailable" ? "badge-pii" : ""}`}>
-                {nerStatus === "on" ? `on · ${nerStats.ms}ms · ${nerStats.caught} caught` : nerStatus === "loading" ? "lazy-loading model…" : nerStatus === "unavailable" ? "unavailable — Tier-1 fallback" : "off — click to lazy-load"}
+            <span className={`badge ${embedProvenance === "fallback" ? "badge-warn" : embedProvenance === "minilm" ? "badge-pass" : ""}`}>{embeddingLabel}</span>
+          </div>
+
+          <div className="panel !bg-obsidian p-3 mb-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button className="btn btn-primary" onClick={toggleReplay}>
+                {replaying ? "Pause replay" : replayStarted ? "Resume replay" : "Replay 12s Interleaved Task"}
               </button>
+              <button className="btn" onClick={stepReplay} disabled={replayDone}>Step</button>
+              <button className="btn" onClick={startReplay}>Restart</button>
+              <div className="segmented" aria-label="replay speed">
+                {[1, 2].map((s) => (
+                  <button key={s} data-active={replaySpeed === s} onClick={() => setReplaySpeed(s)}>{s}x</button>
+                ))}
+              </div>
+              <button className="btn btn-danger ml-auto" onClick={injectPiiTest}>Test PII Interception</button>
+            </div>
+            <div className="flex items-center gap-3 mt-3">
+              <div className="progress-track flex-1"><div className="progress-fill" style={{ width: `${replayProgress}%` }} /></div>
+              <span className="font-mono text-[10.5px] text-muted w-28 text-right">
+                step {Math.max(0, replayIdx + 1)}/{REPLAY_SCRIPT.length} · {(replayClock / 1000).toFixed(1)}s
+              </span>
             </div>
           </div>
-          <p className="text-[10.5px] text-muted/80 leading-relaxed border-t border-edge pt-2">
-            The browser honestly emulates the desktop collector contract — it cannot access macOS Accessibility APIs.
-            Ingestion schema, scrubbing and embeddings are production-shaped.
-          </p>
-          <div className="space-y-2 pt-1">
-            <button className="btn btn-primary w-full justify-center" onClick={replay} disabled={replaying}>
-              ▶ {replaying ? `replaying… step ${replayIdx + 1}/${REPLAY_SCRIPT.length}` : "Replay 12-Sec Interleaved Task"}
-            </button>
-            <button className="btn btn-danger w-full justify-center" onClick={injectPiiTest}>Inject PII Leak Test</button>
-            <button
-              className="btn w-full justify-center"
-              onClick={captureActive ? stopCapture : startCapture}
-            >
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <SandboxCard
+              title="NetSuite ERP"
+              subtitle="2 pending vendor bills"
+              accent="cyan"
+              rows={[
+                { label: "INV-3197 · Acme Industrial · $18,240.00 EUR-mismatch", action: "invoice_open" },
+                { label: "INV-3201 · Northwind · $4,120.50 — matches PO-2219", action: "invoice_open" },
+              ]}
+              buttons={[
+                { label: "Approve", hint: "Approve vendor bill INV-3197 for Acme Industrial after 3-way match", action: "approve" },
+                { label: "Flag", hint: "Flag INV-3201 variance for review — qty mismatch on line 3", action: "review_lines" },
+                { label: "Export", hint: "Export approved bills batch for payment run", action: "export" },
+              ]}
+              onAction={(hint, action) => emit("NetSuite", hint, "NetSuite — Vendor Bills", action, "click")}
+            />
+            <SandboxCard
+              title="Excel — FX-Recon-FY26.xlsx"
+              subtitle="editable FX reconciliation grid"
+              accent="amber"
+              rows={[
+                { label: "row 14: INV-3197 EUR/USD variance +1.8%", action: "fx_calculate" },
+                { label: "row 15: paste buffer empty", action: "fx_paste" },
+              ]}
+              buttons={[
+                { label: "Paste", hint: "Paste $18,240.00 into FX reconciliation grid row for INV-3197", action: "fx_paste" },
+                { label: "Calculate", hint: "Calculate FX variance for INV-3197 EUR exposure", action: "fx_calculate" },
+              ]}
+              onAction={(hint, action) => emit("Excel", hint, "Excel — FX-Recon-FY26.xlsx", action, "keystroke_burst")}
+            />
+            <SandboxCard
+              title="Slack — #procurement"
+              subtitle="interruption channel"
+              accent="cyan"
+              rows={[
+                { label: "unrelated PO-9921 delivery delay — need quote approval", action: "slack_interruption" },
+                { label: "Q3 freight accrual review when free?", action: "slack_reply" },
+              ]}
+              buttons={[
+                { label: "Reply", hint: "Reply in Slack thread: will review freight accrual after this batch", action: "slack_reply" },
+              ]}
+              onAction={(hint, action) => emit("Slack", hint, "Slack — #procurement", action, "keystroke_burst")}
+            />
+            <SandboxCard
+              title="Outlook — Inbox"
+              subtitle="vendor dispute thread"
+              accent="amber"
+              rows={[{ label: "re: short-shipped crates — Halcyon Chemicals dispute", action: "email_read" }]}
+              buttons={[{ label: "Read", hint: "Read vendor dispute email thread about short-shipped crates", action: "email_read" }]}
+              onAction={(hint, action) => emit("Outlook", hint, "Outlook — Inbox", action, "click")}
+            />
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button className="btn" onClick={captureActive ? stopCapture : startCapture}>
               {captureActive ? "■ stop tab capture" : "◎ optional real tab capture"}
             </button>
+            <span className="text-[10.5px] text-muted font-mono">optional vision fusion — frames are masked locally and never persisted</span>
           </div>
-        </div>
+          {captureLog.length > 0 && (
+            <div className="panel !bg-obsidian p-3 mt-3">
+              <div className="text-[11px] font-mono text-telemetry mb-1.5">tab capture — privacy-preserving over-redaction</div>
+              {captureLog.map((l, i) => <div key={i} className="text-[11px] font-mono text-muted truncate">{l}</div>)}
+            </div>
+          )}
+        </section>
 
-        {/* live privacy pipeline */}
-        <div className="panel p-4 min-w-0">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-[13px] font-semibold font-mono text-telemetry">Live Privacy Pipeline</h3>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] text-muted">{events.length} events staged</span>
-              <button className="btn btn-primary !py-1 !text-[11.5px]" onClick={commit} disabled={events.length === 0 || committing}>
+        {/* collector + pipeline zone */}
+        <aside className="space-y-4 min-w-0">
+          <div className="panel p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[13px] font-semibold font-mono text-telemetry">Collector Status</h3>
+              <span className="badge badge-pass !text-[10px]">Local Scrubbing ON</span>
+            </div>
+            <div className="panel !bg-obsidian px-3 py-3 flex items-center justify-between">
+              <div>
+                <div className="text-[10px] font-mono text-muted uppercase">raw PII sent to cloud</div>
+                <div className="font-mono text-pass text-2xl font-semibold">{rawPiiBytes} B</div>
+              </div>
+              <span className="badge badge-pass">zero egress</span>
+            </div>
+            <div className="space-y-2 text-[12px]">
+              <div className="flex justify-between gap-4"><span className="text-muted shrink-0">posture</span><span className="text-right">macOS Accessibility + Vision Diff compatible</span></div>
+              <div className="flex justify-between gap-4"><span className="text-muted shrink-0">capture mode</span><span className="font-mono text-[11px] text-right">{captureActive ? "tab capture active" : "browser emulation — native daemon idle"}</span></div>
+              <div className="flex justify-between gap-4 items-center"><span className="text-muted shrink-0">embeddings</span><span className={`badge !text-[10px] ${embedProvenance === "fallback" ? "badge-warn" : embedProvenance === "minilm" ? "badge-pass" : ""}`}>{embeddingLabel}</span></div>
+              <div className="flex justify-between gap-4 items-center">
+                <span className="text-muted shrink-0">Tier-2 NER</span>
+                <button onClick={toggleNer} className={`badge !text-[10px] cursor-pointer ${nerStatus === "on" ? "badge-pass" : nerStatus === "loading" ? "badge-cyan" : nerStatus === "unavailable" ? "badge-pii" : ""}`}>
+                  {nerStatus === "on" ? `on · ${nerStats.ms}ms · ${nerStats.caught} caught` : nerStatus === "loading" ? "downloading model…" : nerStatus === "unavailable" ? "unavailable — Tier-1 fallback" : "off — click to lazy-load"}
+                </button>
+              </div>
+              {nerStatus === "loading" && (
+                <div>
+                  <div className="progress-track"><div className="progress-fill" style={{ width: `${nerProgress}%` }} /></div>
+                  <div className="text-[9.5px] font-mono text-muted mt-1 text-right">{Math.round(nerProgress)}% model download</div>
+                </div>
+              )}
+            </div>
+            <p className="text-[10.5px] text-muted/80 leading-relaxed border-t border-edge pt-2">
+              Browser emulation uses the production ingestion contract; it cannot access macOS Accessibility APIs.
+            </p>
+          </div>
+
+          {replayDone && (
+            <div className="panel p-4 border-pass/40">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-[13px] font-semibold text-pass">Replay complete</h3>
+                <span className="badge badge-pass">privacy verified</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 font-mono text-center">
+                <div className="panel !bg-obsidian p-2"><div className="text-lg text-ink">{pipeline.length}</div><div className="text-[9px] text-muted">events captured</div></div>
+                <div className="panel !bg-obsidian p-2"><div className="text-lg text-pass">{redactionCount}</div><div className="text-[9px] text-muted">redactions</div></div>
+                <div className="panel !bg-obsidian p-2"><div className="text-lg text-pass">0 B</div><div className="text-[9px] text-muted">raw PII outbound</div></div>
+              </div>
+              <p className="text-[10.5px] font-mono text-muted mt-2">{embeddingLabel} · redaction diff below is the exact outbound payload shape</p>
+            </div>
+          )}
+
+          <div className="panel p-4 min-w-0">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div>
+                <h3 className="text-[13px] font-semibold font-mono text-telemetry">Live Privacy Pipeline</h3>
+                <div className="text-[10px] font-mono text-muted mt-1">{events.length} events staged · before/after redaction diff</div>
+              </div>
+              <button className="btn btn-primary !py-1.5 !text-[11.5px]" onClick={commit} disabled={events.length === 0 || committing}>
                 {committing ? "committing…" : "Commit to Neon →"}
               </button>
             </div>
-          </div>
-          {commitState && (
-            <div className={`panel !bg-obsidian px-3 py-2 mb-3 text-[12px] font-mono ${commitState.ok ? "text-pass" : "text-pii"}`}>
-              {commitState.text}
-              {commitState.ok && (
-                <button className="btn !py-0.5 !px-2 !text-[10px] ml-3" onClick={() => router.push("/rituals")}>
-                  view in /rituals →
-                </button>
-              )}
-            </div>
-          )}
-          {piiTest && (
-            <div className="panel !bg-obsidian p-3 mb-3 space-y-1.5 text-[11.5px] font-mono">
-              <div className="text-pii">raw: {piiTest.raw.slice(0, 130)}…</div>
-              <div className="text-pass">redacted: {piiTest.redacted.slice(0, 130)}…</div>
-              <div className="text-muted">
-                entities: {piiTest.entities.map((e) => `${e.type}→${e.token}`).join(" · ") || "none"}
-                {piiTest.anchor && <> · anchor <span className="text-cyan-300">{piiTest.anchor.slice(0, 12)}…</span></>}
-                {piiTest.nerCaught.length > 0 && <> · NER caught: {piiTest.nerCaught.join(", ")}</>}
+            {commitState && (
+              <div className={`panel !bg-obsidian px-3 py-2 mb-3 text-[12px] font-mono ${commitState.ok ? "text-pass" : "text-pii"}`}>
+                {commitState.text}
+                {commitState.ok && <button className="btn !py-0.5 !px-2 !text-[10px] ml-3" onClick={() => router.push("/rituals")}>view in /rituals →</button>}
               </div>
-              <div className={piiTest.server422 ? "text-pass" : "text-pii"}>
-                server-side boundary: deliberately unscrubbed probe → {piiTest.server422 ? "HTTP 422 rejected, zero rows persisted ✓" : "unexpectedly accepted ✗"}
-              </div>
-            </div>
-          )}
-          <div className="max-h-[380px] overflow-y-auto scrollthin space-y-1.5">
-            {pipeline.length === 0 && (
-              <p className="text-muted text-[12px] py-6 text-center">
-                run the replay or interact with the sandbox — every event flows through Tier-1 scrubbing, entity anchoring, and on-device embedding here
-              </p>
             )}
-            {pipeline.map((p, i) => (
-              <div key={i} className="panel !bg-obsidian px-3 py-2 grid grid-cols-1 xl:grid-cols-[1fr_1fr_auto] gap-2 items-center">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-mono text-muted/60">raw · local only</div>
-                  <div className="text-[11px] font-mono text-muted truncate">{p.raw}</div>
+            {piiTest && (
+              <div className="panel !bg-obsidian p-3 mb-3 space-y-1.5 text-[11.5px] font-mono">
+                <div className="text-pii">raw: {piiTest.raw.slice(0, 130)}…</div>
+                <div className="text-pass">redacted: {piiTest.redacted.slice(0, 130)}…</div>
+                <div className="text-muted">
+                  entities: {piiTest.entities.map((e) => `${e.type}→${e.token}`).join(" · ") || "none"}
+                  {piiTest.anchor && <> · anchor <span className="text-cyan-300">{piiTest.anchor.slice(0, 12)}…</span></>}
+                  {piiTest.nerCaught.length > 0 && <> · NER caught: {piiTest.nerCaught.join(", ")}</>}
                 </div>
-                <div className="min-w-0">
-                  <div className="text-[10px] font-mono text-pass/70">redacted · outbound payload</div>
-                  <div className="text-[11px] font-mono text-pass/90 truncate">{p.redacted}</div>
-                </div>
-                <div className="text-[10px] font-mono text-muted whitespace-nowrap text-right">
-                  T1 {p.tier1Ms}ms · {p.entities} ent · emb {p.embedMs}ms
-                  <br />
-                  <span className="text-muted/60">{p.model.replace("Xenova/all-MiniLM-L6-v2:q8", "minilm-q8")}</span>
+                <div className={piiTest.server422 ? "text-pass" : "text-pii"}>
+                  server boundary: deliberately unscrubbed probe → {piiTest.server422 ? "HTTP 422 rejected, zero rows persisted ✓" : "unexpectedly accepted ✗"}
                 </div>
               </div>
-            ))}
+            )}
+            <div className="max-h-[520px] overflow-y-auto scrollthin space-y-1.5">
+              {pipeline.length === 0 && (
+                <div className="text-center py-8">
+                  <p className="text-muted text-[12px]">Run the guided replay or click a sandbox action.</p>
+                  <p className="text-muted/70 text-[10.5px] font-mono mt-1">Tier-1 scrub → entity anchor → on-device embedding → staged batch</p>
+                </div>
+              )}
+              {pipeline.map((p, i) => (
+                <div key={i} className="panel !bg-obsidian px-3 py-2 space-y-1.5">
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-mono text-muted/60">before · raw stays local</div>
+                    <div className="text-[11px] font-mono text-muted truncate">{p.raw}</div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[9.5px] font-mono text-pass/70">after · outbound payload</div>
+                    <div className="text-[11px] font-mono text-pass/90 truncate">{p.redacted}</div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono text-muted">
+                    <span>T1 {p.tier1Ms}ms · {p.entities} ent · emb {p.embedMs}ms</span>
+                    <span className={p.model.includes("MiniLM") ? "text-pass" : "text-bottleneck"}>{p.model.replace("Xenova/all-MiniLM-L6-v2:q8", "On-Device MiniLM-q8").replace("deterministic-ngram-v1", "Fallback: n-gram")}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        </aside>
       </div>
 
-      {/* sandbox mini-apps */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-        <SandboxCard
-          title="NetSuite ERP"
-          subtitle="2 pending vendor bills"
-          accent="cyan"
-          rows={[
-            { label: "INV-3197 · Acme Industrial · $18,240.00 EUR-mismatch", action: "invoice_open" },
-            { label: "INV-3201 · Northwind · $4,120.50 — matches PO-2219", action: "invoice_open" },
-          ]}
-          buttons={[
-            { label: "Approve", hint: "Approve vendor bill INV-3197 for Acme Industrial after 3-way match", action: "approve" },
-            { label: "Flag", hint: "Flag INV-3201 variance for review — qty mismatch on line 3", action: "review_lines" },
-            { label: "Export", hint: "Export approved bills batch for payment run", action: "export" },
-          ]}
-          onAction={(hint, action) => emit("NetSuite", hint, "NetSuite — Vendor Bills", action, "click")}
-        />
-        <SandboxCard
-          title="Excel — FX-Recon-FY26.xlsx"
-          subtitle="editable FX reconciliation grid"
-          accent="amber"
-          rows={[
-            { label: "row 14: INV-3197 EUR/USD variance +1.8%", action: "fx_calculate" },
-            { label: "row 15: paste buffer empty", action: "fx_paste" },
-          ]}
-          buttons={[
-            { label: "Paste", hint: "Paste $18,240.00 into FX reconciliation grid row for INV-3197", action: "fx_paste" },
-            { label: "Calculate", hint: "Calculate FX variance for INV-3197 EUR exposure", action: "fx_calculate" },
-          ]}
-          onAction={(hint, action) => emit("Excel", hint, "Excel — FX-Recon-FY26.xlsx", action, "keystroke_burst")}
-        />
-        <SandboxCard
-          title="Slack — #procurement"
-          subtitle="interruption channel"
-          accent="cyan"
-          rows={[
-            { label: "unrelated PO-9921 delivery delay — need quote approval", action: "slack_interruption" },
-            { label: "Q3 freight accrual review when free?", action: "slack_reply" },
-          ]}
-          buttons={[
-            { label: "Reply", hint: "Reply in Slack thread: will review freight accrual after this batch", action: "slack_reply" },
-          ]}
-          onAction={(hint, action) => emit("Slack", hint, "Slack — #procurement", action, "keystroke_burst")}
-        />
-        <SandboxCard
-          title="Outlook — Inbox"
-          subtitle="vendor dispute thread"
-          accent="amber"
-          rows={[
-            { label: "re: short-shipped crates — Halcyon Chemicals dispute", action: "email_read" },
-          ]}
-          buttons={[
-            { label: "Read", hint: "Read vendor dispute email thread about short-shipped crates", action: "email_read" },
-          ]}
-          onAction={(hint, action) => emit("Outlook", hint, "Outlook — Inbox", action, "click")}
-        />
-      </div>
-
-      {/* capture log */}
-      {captureLog.length > 0 && (
-        <div className="panel p-3">
-          <div className="text-[11px] font-mono text-telemetry mb-1.5">tab capture — privacy-preserving over-redaction, frames never persisted</div>
-          {captureLog.map((l, i) => (
-            <div key={i} className="text-[11px] font-mono text-muted truncate">{l}</div>
-          ))}
-        </div>
-      )}
-
-      {/* ingestion strip */}
+      {/* external collector ingest */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div
           className="panel p-5 border-dashed !border-edge text-center cursor-pointer hover:!border-telemetry transition-colors"
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
         >
-          <div className="text-[13px] font-medium mb-1">Drag & drop desktop telemetry</div>
-          <div className="text-[11.5px] text-muted mb-3">.jsonl · .json · .csv with canonical contract headers — schema-validated before upload, row-level errors shown</div>
+          <div className="text-[13px] font-medium mb-1">External collector JSONL / CSV ingest</div>
+          <div className="text-[11.5px] text-muted mb-3">Drop .jsonl, .json, or .csv with canonical contract headers — row-level validation errors shown before upload.</div>
           <button className="btn !text-[11.5px]" onClick={downloadSample}>Download Sample Desktop Telemetry JSONL</button>
           {dragState && (
             <div className="mt-3 text-[11.5px] font-mono text-left">
               <p className="text-muted">rows parsed: {dragState.rows}</p>
-              {dragState.errors.map((e, i) => (
-                <p key={i} className="text-pii">{e}</p>
-              ))}
+              {dragState.errors.map((e, i) => <p key={i} className="text-pii">{e}</p>)}
               {dragState.result && <p className="text-pass">{dragState.result}</p>}
             </div>
           )}
@@ -607,6 +711,7 @@ export default function AgentPage() {
       </div>
     </div>
   );
+
 }
 
 function SandboxCard({

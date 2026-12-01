@@ -35,6 +35,9 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
       if (!ner) {
         ner = (await pipeline("token-classification", "Xenova/bert-base-NER", {
           dtype: "q8",
+          progress_callback: (progress: unknown) => {
+            (self as unknown as Worker).postMessage({ id, type: "progress", progress });
+          },
         })) as unknown as TokenClassificationPipeline;
       }
       (self as unknown as Worker).postMessage({ id, ok: true, latencyMs: performance.now() - started });

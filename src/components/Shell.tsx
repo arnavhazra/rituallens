@@ -29,19 +29,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <ByokContext.Provider value={{ key: byokKey, setKey: setByokKey }}>
       <div className="min-h-screen flex flex-col">
         <header className="border-b border-edge bg-surface/80 backdrop-blur sticky top-0 z-40">
-          <div className="max-w-[1500px] mx-auto px-5 h-14 flex items-center gap-5">
+          <div className="max-w-[1500px] mx-auto px-3 md:px-5 min-h-14 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <Link href="/rituals" className="flex items-center gap-2.5 mr-2">
               <div className="w-6 h-6 rounded-md bg-telemetry/20 border border-telemetry/50 flex items-center justify-center">
                 <div className="w-2 h-2 rounded-full bg-telemetry" />
               </div>
               <span className="font-semibold tracking-tight text-[15px]">RitualLens</span>
             </Link>
-            <nav className="flex items-center gap-1">
+            <nav className="order-3 md:order-none w-full md:w-auto min-w-0 flex items-center gap-1 overflow-x-auto scrollthin">
               {NAV.map((n) => (
                 <Link
                   key={n.href}
                   href={n.href}
-                  className={`px-3 py-1.5 rounded-md text-[13px] transition-colors ${
+                  className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap transition-colors ${
                     pathname.startsWith(n.href)
                       ? "bg-white/8 text-ink font-medium"
                       : "text-muted hover:text-ink"
@@ -52,15 +52,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-2.5">
-              <span className="badge badge-cyan"><span className="livedot" />Synthetic Demo Tenant</span>
-              <span className="badge badge-pass hidden md:inline-flex">Local Scrubbing ON</span>
+              <span className="hidden sm:inline-flex"><span className="badge badge-cyan"><span className="livedot" />Synthetic Demo Tenant</span></span>
+              <span className="hidden md:inline-flex"><span className="badge badge-pass">Local Scrubbing ON</span></span>
               <button className="btn !py-1.5 !text-xs" onClick={() => setSettingsOpen(true)}>BYOK</button>
               <button className="btn !py-1.5 !text-xs" onClick={() => setArchOpen(true)}>Architecture</button>
             </div>
           </div>
         </header>
-        <main className="flex-1 max-w-[1500px] w-full mx-auto px-5 py-5">{children}</main>
-        <footer className="border-t border-edge py-3 text-center text-[11px] text-muted">
+        <main className="flex-1 max-w-[1500px] w-full mx-auto px-3 md:px-5 py-4 md:py-5">{children}</main>
+        <footer className="border-t border-edge py-3 px-3 text-center text-[11px] text-muted">
           RitualLens — privacy-first process intelligence · raw PII never leaves the device · synthetic demo tenant
         </footer>
       </div>

@@ -39,6 +39,7 @@ export default function EvalsPage() {
   const [busy, setBusy] = useState(false);
   const [compare, setCompare] = useState<[string | null, string | null]>([null, null]);
   const [fresh, setFresh] = useState<null | { metrics: Record<string, number>; gates: { pass: boolean; failures: string[] } }>(null);
+  const [booting, setBooting] = useState(true);
 
   async function load() {
     const res = await fetch("/api/bootstrap", { cache: "no-store" });
@@ -46,6 +47,8 @@ export default function EvalsPage() {
     setRuns(json.evalRuns ?? []);
     setDatasets(json.datasets ?? []);
     if (json.datasets?.length) setDatasetId((cur) => cur || json.datasets[0].id);
+    setCompare((cur) => cur[0] || cur[1] ? cur : [json.evalRuns?.[1]?.id ?? json.evalRuns?.[0]?.id ?? null, json.evalRuns?.[0]?.id ?? null]);
+    setBooting(false);
   }
   useEffect(() => {
     load();
@@ -79,8 +82,8 @@ export default function EvalsPage() {
 
   const chartData = useMemo(() => {
     const sorted = [...runs].sort((a, b) => a.created_at.localeCompare(b.created_at));
-    return sorted.map((r) => ({
-      t: new Date(r.created_at).toLocaleTimeString(),
+    return sorted.map((r, i) => ({
+      t: `#${i + 1} ${r.label.replace(/^eval-/, "").slice(0, 8)}`,
       hybrid: Number(r.metrics.hybrid_bcubed_f1?.toFixed(3)),
       naive: Number(r.metrics.naive_bcubed_f1?.toFixed(3)),
       dl: Number(r.metrics.hybrid_dl_similarity?.toFixed(3)),
@@ -89,6 +92,36 @@ export default function EvalsPage() {
 
   const runA = runs.find((r) => r.id === compare[0]);
   const runB = runs.find((r) => r.id === compare[1]);
+  const gateCards = [
+    {
+      rule: "PII leakage",
+      measured: Math.max(0, ...latest.map((r) => r.metrics.pii_leakage_rate ?? 1)),
+      threshold: "= 0",
+      ok: latest.length > 0 && latest.every((r) => (r.metrics.pii_leakage_rate ?? 1) === 0),
+    },
+    {
+      rule: "hybrid B-Cubed F1",
+      measured: Math.min(1, ...latest.map((r) => r.metrics.hybrid_bcubed_f1 ?? 0)),
+      threshold: "≥ 0.80",
+      ok: latest.length > 0 && latest.every((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) >= 0.8),
+    },
+    {
+      rule: "lift over naive",
+      measured: Math.min(1, ...latest.map((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) - (r.metrics.naive_bcubed_f1 ?? 1))),
+      threshold: "> +0.15",
+      ok: latest.length > 0 && latest.every((r) => !((r.metrics.hybrid_bcubed_f1 ?? 0) <= (r.metrics.naive_bcubed_f1 ?? 1) + 0.15)),
+    },
+  ];
+
+  if (booting) {
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-20" />)}</div>
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-4"><div className="skeleton h-72" /><div className="skeleton h-72" /></div>
+        <div className="skeleton h-36" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -118,7 +151,7 @@ export default function EvalsPage() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-                <XAxis dataKey="t" tick={{ fill: "#a1a1aa", fontSize: 10 }} />
+                <XAxis dataKey="t" tick={{ fill: "#a1a1aa", fontSize: 9 }} interval={Math.max(0, Math.floor(chartData.length / 8) - 1)} angle={-14} textAnchor="end" height={36} />
                 <YAxis domain={[0, 1]} tick={{ fill: "#a1a1aa", fontSize: 10 }} />
                 <Tooltip contentStyle={{ background: "#111113", border: "1px solid #27272a", fontSize: 11 }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
@@ -169,14 +202,14 @@ export default function EvalsPage() {
       <div className="panel p-4">
         <h3 className="text-[13px] font-semibold font-mono text-telemetry mb-2.5">CI gate — enforced by npm run eval:ci + GitHub Actions</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 font-mono text-[11.5px]">
-          {[
-            { rule: "pii_leakage_rate > 0 → FAIL", ok: latest.every((r) => (r.metrics.pii_leakage_rate ?? 1) === 0) },
-            { rule: "hybrid_bcubed_f1 < 0.80 → FAIL", ok: latest.every((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) >= 0.8) },
-            { rule: "hybrid ≤ naive + 0.15 → FAIL", ok: latest.every((r) => (r.metrics.hybrid_bcubed_f1 ?? 0) > (r.metrics.naive_bcubed_f1 ?? 1) + 0.15) },
-          ].map((g) => (
-            <div key={g.rule} className="panel !bg-obsidian px-3 py-2.5 flex items-center gap-2">
-              <span className={g.ok ? "text-pass" : "text-pii"}>{g.ok ? "✓" : "✗"}</span>
-              <span className="text-muted">{g.rule}</span>
+          {gateCards.map((g) => (
+            <div key={g.rule} className={`panel !bg-obsidian px-3.5 py-3 border ${g.ok ? "border-pass/25" : "border-pii/45"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted">{g.rule}</span>
+                <span className={`badge ${g.ok ? "badge-pass" : "badge-pii"} !text-[9px]`}>{g.ok ? "PASS" : "FAIL"}</span>
+              </div>
+              <div className="mt-2 text-[19px]">{g.measured.toFixed(3)}</div>
+              <div className="text-muted mt-1">worst measured across {latest.length} datasets · threshold {g.threshold}</div>
             </div>
           ))}
         </div>
