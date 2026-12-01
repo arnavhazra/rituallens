@@ -96,9 +96,11 @@ export default function AgentPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stopRef = useRef(false);
   const emittedReplayRef = useRef<Set<number>>(new Set());
+  const replayRunRef = useRef(0);
 
   const emit = useCallback(
-    async (app: string, hint: string, title: string, action: string, etype: string, opts?: { embed?: boolean }) => {
+    async (app: string, hint: string, title: string, action: string, etype: string, opts?: { embed?: boolean; replayRun?: number }) => {
+      const staleReplay = () => opts?.replayRun != null && opts.replayRun !== replayRunRef.current;
       const scrubbed = scrubText(hint);
       const titleScrub = scrubText(title);
       const entities = [...scrubbed.entities, ...titleScrub.entities];
@@ -112,6 +114,7 @@ export default function AgentPage() {
       let embedMs = 0;
       if (opts?.embed !== false) {
         const res = await embedClientSide([`${scrubbed.redacted} ${titleScrub.redacted} ${action}`]);
+        if (staleReplay()) return;
         embedding = res.vectors[0];
         embedModel = res.model;
         embedMs = res.latencyMs;
@@ -120,9 +123,11 @@ export default function AgentPage() {
       let nerCaught = 0;
       if (nerStatus === "on") {
         const ner = await nerScan(hint);
+        if (staleReplay()) return;
         nerCaught = ner.entities.length;
         setNerStats({ ms: Math.round(ner.latencyMs), caught: ner.entities.length });
       }
+      if (staleReplay()) return;
       const ev: SandEvent = {
         actor_id: "sandbox.operator",
         ts: new Date().toISOString(),
@@ -166,10 +171,11 @@ export default function AgentPage() {
     emittedReplayRef.current.add(i);
     const line = REPLAY_SCRIPT[i];
     setReplayIdx(i);
-    void emit(line.app, line.hint, line.title, line.action, line.etype);
+    void emit(line.app, line.hint, line.title, line.action, line.etype, { replayRun: replayRunRef.current });
   }, [emit]);
 
   function startReplay() {
+    replayRunRef.current += 1;
     emittedReplayRef.current.clear();
     setEvents([]);
     setPipeline([]);
