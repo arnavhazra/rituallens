@@ -1,6 +1,6 @@
 // Applies sql/001_schema.sql to DATABASE_URL. Idempotent.
 import { readFileSync } from "node:fs";
-import { connectSql } from "./dbconnect";
+import { connectSql, closeSql } from "./dbconnect";
 import { config } from "dotenv";
 
 config({ path: ".env.local" });
@@ -33,7 +33,11 @@ async function main() {
   );
 }
 
-main().catch((e) => {
+main().then(async () => {
+  await closeSql();
+  process.exit(0);
+}).catch((e) => {
   console.error(e);
   process.exit(1);
 });
+

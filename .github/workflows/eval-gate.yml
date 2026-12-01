@@ -37,9 +37,17 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: prime embedding model cache
+        run: npx tsx scripts/prime-embeddings.ts
+        timeout-minutes: 10
+        env:
+          HF_HUB_DISABLE_XET: "1"
       - name: provision schema + seed deterministic chaos corpora
         run: pnpm db:setup && pnpm seed
         timeout-minutes: 30
+        env:
+          HF_HUB_DISABLE_XET: "1"
+
       - name: regression gate
         run: pnpm eval:ci
         timeout-minutes: 25

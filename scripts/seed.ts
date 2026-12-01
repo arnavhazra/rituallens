@@ -5,7 +5,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 config();
 
-import { connectSql } from "./dbconnect";
+import { connectSql, closeSql } from "./dbconnect";
 import { readFileSync } from "node:fs";
 import { RITUAL_TEMPLATES, generateDataset, scrubGenerated } from "../src/engine/synthetic";
 import { embedTexts } from "../src/engine/embeddings";
@@ -24,6 +24,9 @@ async function main() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL missing");
   const sql = await connectSql();
+const t0 = Date.now();
+const phase = (m: string) => console.log(`[seed +${((Date.now() - t0) / 1000).toFixed(0)}s] ${m}`);
+phase("connected");
   const runner = makeRunner();
   const sections = parseSqlSections(readFileSync("sql/002_hybrid_sessionize.sql", "utf8"));
 
@@ -198,7 +201,11 @@ async function main() {
   console.log("seed complete");
 }
 
-main().catch((e) => {
+main().then(async () => {
+  await closeSql();
+  process.exit(0);
+}).catch((e) => {
   console.error(e);
   process.exit(1);
 });
+

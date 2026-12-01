@@ -5,7 +5,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 config();
 
-import { connectSql } from "./dbconnect";
+import { connectSql, closeSql } from "./dbconnect";
 import { evaluateDataset, gateFailures } from "../src/server/evaluate";
 import { makeRunner } from "../src/server/db";
 
@@ -76,7 +76,11 @@ async function main() {
   process.exit(anyFail ? 1 : 0);
 }
 
-main().catch((e) => {
+main().then(async () => {
+  await closeSql();
+  process.exit(0);
+}).catch((e) => {
   console.error(e);
   process.exit(1);
 });
+

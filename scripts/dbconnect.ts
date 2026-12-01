@@ -6,6 +6,12 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 config();
 
+let activeClient: { end: () => Promise<void> } | null = null;
+
+export async function closeSql(): Promise<void> {
+  if (activeClient) { const c = activeClient; activeClient = null; await c.end(); }
+}
+
 export type SqlCallable = (text: string, params?: unknown[]) => Promise<unknown[]>;
 
 export async function connectSql(): Promise<SqlCallable> {
@@ -18,5 +24,6 @@ export async function connectSql(): Promise<SqlCallable> {
   const pg = await import("pg");
   const client = new pg.default.Client({ connectionString: url });
   await client.connect();
+  activeClient = client;
   return async (text, params) => (await client.query(text, params as never[])).rows as unknown[];
 }
