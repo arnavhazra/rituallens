@@ -170,16 +170,9 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
   }
 
   const fallbackData = opts.normalize ? opts.normalize(opts.fallback()) : opts.fallback();
-  if (!opts.cacheBypass) {
-    try {
-      await runner.query(
-        `insert into llm_cache (cache_key, model, response) values ($1,$2,$3) on conflict (cache_key) do nothing`,
-        [cacheKey, "deterministic-local", JSON.stringify(fallbackData)]
-      );
-    } catch {
-      // cache write failure is non-fatal
-    }
-  }
+  // Runtime fallbacks are intentionally not cached: a transient missing/rate-limited
+  // key must not pin this prompt to local output after OpenRouter becomes available.
+  // Seeded demo rows are inserted explicitly by scripts/seed.ts instead.
 
   return {
     data: fallbackData,
