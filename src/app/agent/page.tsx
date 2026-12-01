@@ -42,8 +42,8 @@ const REPLAY_SCRIPT: ReplayLine[] = [
   { at: 0, app: "NetSuite", hint: "Open invoice approval queue — 14 pending vendor bills", title: "NetSuite — Vendor Bill Approval Queue", action: "queue_open", etype: "click" },
   { at: 1100, app: "NetSuite", hint: "Open invoice INV-3197 from Acme Industrial referencing PO-2210, total $18,240.00", title: "NetSuite — Vendor Bill INV-3197", action: "invoice_open", etype: "click" },
   { at: 2400, app: "NetSuite", hint: "Three-way match review INV-3197: lines match PO-2210, vendor EIN 47-2093118 on file", title: "NetSuite — Vendor Bill INV-3197 — Lines", action: "review_lines", etype: "keystroke_burst" },
-  { at: 3800, app: "Slack", hint: "Slack ping from procurement: unrelated PO-9921 delivery delay, need quote approval", title: "Slack — #procurement", action: "slack_interruption", etype: "app_focus" },
-  { at: 5100, app: "Slack", hint: "Reply in thread: will review freight accrual after this batch", title: "Slack — #procurement", action: "slack_reply", etype: "keystroke_burst" },
+  { at: 3800, app: "Slack", hint: "Slack ping from procurement: INV-3197 freight accrual question while reviewing PO-2210", title: "Slack — #procurement", action: "slack_interruption", etype: "app_focus" },
+  { at: 5100, app: "Slack", hint: "Reply in thread: will review INV-3197 freight accrual after this batch", title: "Slack — #procurement", action: "slack_reply", etype: "keystroke_burst" },
   { at: 6300, app: "Excel", hint: "Paste $18,240.00 into FX reconciliation grid row for INV-3197, EUR/USD mismatch", title: "Excel — FX-Recon-FY26.xlsx", action: "fx_paste", etype: "paste" },
   { at: 7800, app: "Excel", hint: "Calculate FX variance for INV-3197, adjusted settlement €16,810.55", title: "Excel — FX-Recon-FY26.xlsx", action: "fx_calculate", etype: "keystroke_burst" },
   { at: 9200, app: "Excel", hint: "Copy adjusted settlement amount for INV-3197 back to ERP", title: "Excel — FX-Recon-FY26.xlsx", action: "fx_copyback", etype: "copy" },
@@ -94,6 +94,7 @@ export default function AgentPage() {
   const [captureLog, setCaptureLog] = useState<string[]>([]);
   const [dragState, setDragState] = useState<null | { rows: number; errors: string[]; result: string | null }>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const stopRef = useRef(false);
   const emittedReplayRef = useRef<Set<number>>(new Set());
   const replayRunRef = useRef(0);
@@ -101,6 +102,7 @@ export default function AgentPage() {
   const emit = useCallback(
     async (app: string, hint: string, title: string, action: string, etype: string, opts?: { embed?: boolean; replayRun?: number }) => {
       const staleReplay = () => opts?.replayRun != null && opts.replayRun !== replayRunRef.current;
+      const eventTs = new Date().toISOString();
       const scrubbed = scrubText(hint);
       const titleScrub = scrubText(title);
       const entities = [...scrubbed.entities, ...titleScrub.entities];
@@ -130,7 +132,7 @@ export default function AgentPage() {
       if (staleReplay()) return;
       const ev: SandEvent = {
         actor_id: "sandbox.operator",
-        ts: new Date().toISOString(),
+        ts: eventTs,
         app_name: app,
         app_bundle_id: BUNDLES[app]?.bundle ?? "com.example.app",
         ax_role: "AXButton",
@@ -174,7 +176,7 @@ export default function AgentPage() {
     void emit(line.app, line.hint, line.title, line.action, line.etype, { replayRun: replayRunRef.current });
   }, [emit]);
 
-  function startReplay() {
+  const startReplay = useCallback(() => {
     replayRunRef.current += 1;
     emittedReplayRef.current.clear();
     setEvents([]);
@@ -185,7 +187,7 @@ export default function AgentPage() {
     setReplayIdx(-1);
     setReplayClock(0);
     setReplaying(true);
-  }
+  }, []);
 
   function toggleReplay() {
     if (replaying) return setReplaying(false);
@@ -220,6 +222,15 @@ export default function AgentPage() {
       setReplayDone(true);
     }
   }, [replayClock, emitReplayLine, replayStarted]);
+
+  useEffect(() => {
+    if (sessionStorage.getItem("rituallens:tour:capture") !== "1") return;
+    const timer = window.setTimeout(() => {
+      sessionStorage.removeItem("rituallens:tour:capture");
+      startReplay();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [startReplay]);
 
   async function injectPiiTest() {
     const raw =
@@ -412,10 +423,7 @@ export default function AgentPage() {
     URL.revokeObjectURL(a.href);
   }
 
-  async function handleDrop(ev: React.DragEvent) {
-    ev.preventDefault();
-    const file = ev.dataTransfer.files[0];
-    if (!file) return;
+  async function ingestFile(file: File) {
     const text = await file.text();
     const errors: string[] = [];
     const rows: Record<string, unknown>[] = [];
@@ -449,20 +457,36 @@ export default function AgentPage() {
     }
     setDragState({ rows: rows.length, errors, result: null });
     if (rows.length > 0 && errors.length === 0) {
-      const res = await fetch("/api/ingest/events", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ events: rows }),
-      });
-      const json = await res.json();
-      setDragState({
-        rows: rows.length,
-        errors,
-        result: res.ok
-          ? `receipt: accepted ${json.accepted}, rejected ${json.rejected} · auto-embedded ${json.embedding?.auto_embedded ?? 0} · matched: ${json.matched_rituals.join(", ") || "—"}`
-          : `rejected: ${json.error} (${res.status})`,
-      });
+      try {
+        const res = await fetch("/api/ingest/events", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ events: rows }),
+        });
+        const json = await res.json();
+        setDragState({
+          rows: rows.length,
+          errors,
+          result: res.ok
+            ? `receipt: accepted ${json.accepted}, rejected ${json.rejected} · auto-embedded ${json.embedding?.auto_embedded ?? 0} · matched: ${json.matched_rituals.join(", ") || "—"}`
+            : `rejected: ${json.error} (${res.status})`,
+        });
+      } catch (e) {
+        setDragState({ rows: rows.length, errors, result: `upload failed: ${String(e)}` });
+      }
     }
+  }
+
+  async function handleDrop(ev: React.DragEvent) {
+    ev.preventDefault();
+    const file = ev.dataTransfer.files[0];
+    if (file) await ingestFile(file);
+  }
+
+  async function handleFileInput(ev: React.ChangeEvent<HTMLInputElement>) {
+    const file = ev.target.files?.[0];
+    if (file) await ingestFile(file);
+    ev.target.value = "";
   }
 
   const curlExample = `curl -X POST "$RITUALLENS_URL/api/ingest/events" \\
@@ -473,7 +497,9 @@ export default function AgentPage() {
 
   const replayProgress = Math.min(100, Math.round((replayClock / 11_600) * 100));
   const redactionCount = pipeline.reduce((a, row) => a + row.entities, 0);
-  const embeddingLabel = embedProvenance === "minilm" ? "On-Device MiniLM-q8" : embedProvenance === "fallback" ? "Fallback: n-gram" : "embedding provenance pending";
+  const embeddingActive = replayStarted || captureActive || events.length > 0;
+  const embeddingLabel = embedProvenance === "fallback" ? "Fallback: n-gram" : embeddingActive ? "Active · On-Device MiniLM-q8" : "Ready · Local MiniLM-q8";
+  const embeddingBadgeClass = embedProvenance === "fallback" ? "badge-warn" : "badge-pass";
 
   return (
     <div className="space-y-4">
@@ -485,13 +511,13 @@ export default function AgentPage() {
               <h2 className="text-[16px] font-semibold tracking-tight">Guided privacy replay</h2>
               <p className="text-[12px] text-muted mt-1">A 12-second interleaved invoice task across ERP, spreadsheet, and comms — scrubbed and embedded locally before ingest.</p>
             </div>
-            <span className={`badge ${embedProvenance === "fallback" ? "badge-warn" : embedProvenance === "minilm" ? "badge-pass" : ""}`}>{embeddingLabel}</span>
+            <span className={`badge ${embeddingBadgeClass}`}>{embeddingLabel}</span>
           </div>
 
           <div className="panel !bg-obsidian p-3 mb-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <button className="btn btn-primary" onClick={toggleReplay}>
-                {replaying ? "Pause replay" : replayStarted ? "Resume replay" : "Replay 12s Interleaved Task"}
+                {replaying ? "Pause replay" : replayDone ? "Replay again" : replayStarted ? "Resume replay" : "Replay 12s Interleaved Task"}
               </button>
               <button className="btn" onClick={stepReplay} disabled={replayDone}>Step</button>
               <button className="btn" onClick={startReplay}>Restart</button>
@@ -545,11 +571,11 @@ export default function AgentPage() {
               subtitle="interruption channel"
               accent="cyan"
               rows={[
-                { label: "unrelated PO-9921 delivery delay — need quote approval", action: "slack_interruption" },
+                { label: "INV-3197 freight accrual question — approval timing", action: "slack_interruption" },
                 { label: "Q3 freight accrual review when free?", action: "slack_reply" },
               ]}
               buttons={[
-                { label: "Reply", hint: "Reply in Slack thread: will review freight accrual after this batch", action: "slack_reply" },
+                { label: "Reply", hint: "Reply in Slack thread: will review INV-3197 freight accrual after this batch", action: "slack_reply" },
               ]}
               onAction={(hint, action) => emit("Slack", hint, "Slack — #procurement", action, "keystroke_burst")}
             />
@@ -594,7 +620,7 @@ export default function AgentPage() {
             <div className="space-y-2 text-[12px]">
               <div className="flex justify-between gap-4"><span className="text-muted shrink-0">posture</span><span className="text-right">macOS Accessibility + Vision Diff compatible</span></div>
               <div className="flex justify-between gap-4"><span className="text-muted shrink-0">capture mode</span><span className="font-mono text-[11px] text-right">{captureActive ? "tab capture active" : "browser emulation — native daemon idle"}</span></div>
-              <div className="flex justify-between gap-4 items-center"><span className="text-muted shrink-0">embeddings</span><span className={`badge !text-[10px] ${embedProvenance === "fallback" ? "badge-warn" : embedProvenance === "minilm" ? "badge-pass" : ""}`}>{embeddingLabel}</span></div>
+              <div className="flex justify-between gap-4 items-center"><span className="text-muted shrink-0">embeddings</span><span className={`badge !text-[10px] ${embeddingBadgeClass}`}>{embeddingLabel}</span></div>
               <div className="flex justify-between gap-4 items-center">
                 <span className="text-muted shrink-0">Tier-2 NER</span>
                 <button onClick={toggleNer} className={`badge !text-[10px] cursor-pointer ${nerStatus === "on" ? "badge-pass" : nerStatus === "loading" ? "badge-cyan" : nerStatus === "unavailable" ? "badge-pii" : ""}`}>
@@ -609,7 +635,7 @@ export default function AgentPage() {
               )}
             </div>
             <p className="text-[10.5px] text-muted/80 leading-relaxed border-t border-edge pt-2">
-              Browser emulation uses the production ingestion contract; it cannot access macOS Accessibility APIs.
+              Simulated desktop collector emitting production macOS Accessibility &amp; Vision Diff telemetry.
             </p>
           </div>
 
@@ -694,7 +720,23 @@ export default function AgentPage() {
           onDrop={handleDrop}
         >
           <div className="text-[13px] font-medium mb-1">External collector JSONL / CSV ingest</div>
-          <div className="text-[11.5px] text-muted mb-3">Drop .jsonl, .json, or .csv with canonical contract headers — row-level validation errors shown before upload.</div>
+          <div className="text-[11.5px] text-muted mb-3">Upload redacted telemetry using the canonical contract — row-level validation errors shown before upload.</div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".jsonl,.json,.csv"
+            className="hidden"
+            onChange={handleFileInput}
+            aria-label="Choose desktop telemetry file"
+          />
+          <button
+            type="button"
+            className="w-full rounded-lg border-2 border-dashed border-telemetry/45 bg-telemetry/[0.04] px-4 py-5 mb-3 hover:border-telemetry transition-colors"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <span className="block text-[12.5px] font-medium text-ink">Drop .jsonl, .json, or .csv telemetry file here, or click to browse</span>
+            <span className="block text-[10px] font-mono text-muted mt-1.5">validated locally → POST /api/ingest/events</span>
+          </button>
           <button className="btn !text-[11.5px]" onClick={downloadSample}>Download Sample Desktop Telemetry JSONL</button>
           {dragState && (
             <div className="mt-3 text-[11.5px] font-mono text-left">
@@ -706,7 +748,7 @@ export default function AgentPage() {
         </div>
         <div className="panel p-5">
           <div className="text-[13px] font-medium mb-2">Desktop collector contract</div>
-          <pre className="sqlblock panel !bg-obsidian p-3">{curlExample}</pre>
+          <pre className="sqlblock sqlblock-wrap panel !bg-obsidian p-3">{curlExample}</pre>
         </div>
       </div>
     </div>

@@ -6,10 +6,10 @@ import { useState, createContext, useContext } from "react";
 import { ArchitectureDrawer } from "./ArchitectureDrawer";
 
 const NAV = [
-  { href: "/rituals", label: "Rituals" },
-  { href: "/agent", label: "Live Agent & Ingest" },
-  { href: "/pipeline", label: "Sessionizer" },
-  { href: "/evals", label: "Eval & CI Gate" },
+  { href: "/rituals", label: "Rituals", shortLabel: "Rituals" },
+  { href: "/agent", label: "Live Agent & Ingest", shortLabel: "Agent" },
+  { href: "/pipeline", label: "Sessionizer", shortLabel: "Sessionizer" },
+  { href: "/evals", label: "Eval & CI Gate", shortLabel: "Evals" },
 ];
 
 interface Byok {
@@ -41,13 +41,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={n.href}
                   href={n.href}
-                  className={`px-3 py-1.5 rounded-md text-[13px] whitespace-nowrap transition-colors ${
+                  className={`px-2 md:px-3 py-1.5 rounded-md text-[12px] md:text-[13px] whitespace-nowrap transition-colors ${
                     pathname.startsWith(n.href)
                       ? "bg-white/8 text-ink font-medium"
                       : "text-muted hover:text-ink"
                   }`}
                 >
-                  {n.label}
+                  <span className="md:hidden">{n.shortLabel}</span>
+                  <span className="hidden md:inline">{n.label}</span>
                 </Link>
               ))}
             </nav>

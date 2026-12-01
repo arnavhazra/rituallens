@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import dagre from "@dagrejs/dagre";
 import {
   ReactFlow,
@@ -14,7 +14,7 @@ import {
   type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { DfgPayload } from "@/engine/types";
+import type { DfgNode, DfgPayload } from "@/engine/types";
 
 const EDGE_COLORS = {
   golden: "#10B981",
@@ -22,9 +22,13 @@ const EDGE_COLORS = {
   shadow: "#EF4444",
 };
 
-export type GraphMode = "golden" | "exception" | "shadow";
+export type GraphMode = "all" | "golden" | "exception" | "shadow";
 
 type Lane = "erp" | "spreadsheet" | "comms";
+
+const LANE_SPACING = 190;
+const NODE_WIDTH = 212;
+const NODE_HEIGHT = 92;
 
 const LANES: { id: Lane; label: string; y: number; color: string }[] = [
   { id: "erp", label: "ERP / systems of record", y: 0, color: "#06B6D4" },
@@ -55,9 +59,9 @@ function fmtMs(ms?: number): string {
 
 function layoutSwimlanes(payload: DfgPayload) {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", nodesep: 42, ranksep: 118, marginx: 0, marginy: 0 });
+  g.setGraph({ rankdir: "LR", nodesep: 42, ranksep: 50, marginx: 0, marginy: 0 });
   g.setDefaultEdgeLabel(() => ({}));
-  for (const n of payload.nodes) g.setNode(n.id, { width: 212, height: 92 });
+  for (const n of payload.nodes) g.setNode(n.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
   for (const e of payload.edges) if (e.source !== e.target) g.setEdge(e.source, e.target);
   dagre.layout(g);
 
@@ -66,7 +70,7 @@ function layoutSwimlanes(payload: DfgPayload) {
   for (const n of payload.nodes) {
     const d = g.node(n.id);
     const lane = laneFor(n.action, n.apps);
-    const x = (d?.x ?? 0) - 106;
+    const x = (d?.x ?? 0) - NODE_WIDTH / 2;
     const rank = Math.round(x / 260);
     const key = `${lane}:${rank}`;
     const arr = byLaneRank.get(key) ?? [];
@@ -86,43 +90,79 @@ function layoutSwimlanes(payload: DfgPayload) {
   return base;
 }
 
+function edgesForMode(payload: DfgPayload, mode: GraphMode) {
+  return payload.edges.filter((e) => {
+    if (mode === "all") return true;
+    if (mode === "golden") return e.kind === "golden";
+    if (mode === "exception") return e.kind !== "shadow";
+    return e.kind !== "golden";
+  });
+}
+
 export function DfgView({
   payload,
   mode,
   highlightActions,
   height = 560,
+  onRitualNodeClick,
+  fillHeight = false,
 }: {
   payload: DfgPayload;
   mode: GraphMode;
   highlightActions?: string[];
   height?: number;
+  onRitualNodeClick?: (node: DfgNode) => void;
+  fillHeight?: boolean;
 }) {
   const flow = useRef<ReactFlowInstance | null>(null);
-  const { nodes, edges } = useMemo(() => {
-    const positions = layoutSwimlanes(payload);
-    const filteredEdges = payload.edges.filter((e) =>
-      mode === "golden" ? e.kind === "golden" : mode === "exception" ? e.kind !== "shadow" : true
-    );
-    const xs = payload.nodes.map((n) => positions.get(n.id)?.x ?? 0);
-    const minX = Math.min(0, ...xs) - 150;
-    const maxX = Math.max(520, ...xs) + 300;
 
-    const laneNodes: Node[] = LANES.map((lane) => ({
+  const { nodes, edges, laneCount } = useMemo(() => {
+    const positions = layoutSwimlanes(payload);
+    const filteredEdges = edgesForMode(payload, mode);
+    const incident = new Set<string>();
+    for (const e of filteredEdges) {
+      incident.add(e.source);
+      incident.add(e.target);
+    }
+
+    const visiblePayloadNodes = payload.nodes.filter((n) => mode === "all" || incident.has(n.id));
+    const presentLanes = LANES.filter((lane) =>
+      visiblePayloadNodes.some((n) => (positions.get(n.id)?.lane ?? "erp") === lane.id)
+    );
+    const renderLanes = presentLanes.length > 0 ? presentLanes : [LANES[0]];
+    const compactLaneY = new Map<Lane, number>(renderLanes.map((lane, i) => [lane.id, i * LANE_SPACING]));
+
+    const positionedNodes = visiblePayloadNodes.map((n) => {
+      const pos = positions.get(n.id) ?? { x: 0, y: 0, lane: "erp" as Lane };
+      const originalLaneY = LANES.find((l) => l.id === pos.lane)?.y ?? 0;
+      const yWithinLane = pos.y - originalLaneY;
+      return {
+        node: n,
+        pos,
+        x: pos.x,
+        y: (compactLaneY.get(pos.lane) ?? 0) + yWithinLane,
+      };
+    });
+
+    const xs = positionedNodes.map((p) => p.x);
+    const minX = Math.min(0, ...xs) - 36;
+    const maxX = Math.max(520, ...xs.map((x) => x + NODE_WIDTH)) + 36;
+
+    const laneNodes: Node[] = renderLanes.map((lane) => ({
       id: `lane-${lane.id}`,
-      position: { x: minX + 150, y: lane.y - 46 },
-      data: { label: lane.label, color: lane.color, width: maxX - minX - 150 },
+      position: { x: minX, y: (compactLaneY.get(lane.id) ?? 0) - 18 },
+      data: { label: lane.label, color: lane.color, width: maxX - minX, height: 128 },
       type: "lane",
       selectable: false,
       draggable: false,
       zIndex: -10,
     })) as Node[];
 
-    const nodes: Node[] = payload.nodes.map((n) => {
-      const pos = positions.get(n.id) ?? { x: 0, y: 0, lane: "erp" as Lane };
+    const ritualNodes: Node[] = positionedNodes.map(({ node: n, x, y, pos }) => {
       const hl = highlightActions?.includes(n.action);
       return {
         id: n.id,
-        position: { x: pos.x, y: pos.y },
+        position: { x, y },
         data: {
           label: n.label,
           frequency: n.frequency,
@@ -136,7 +176,7 @@ export function DfgView({
       } as Node;
     });
 
-    const edges: Edge[] = filteredEdges.map((e) => ({
+    const flowEdges: Edge[] = filteredEdges.map((e) => ({
       id: `${e.source}-${e.target}`,
       source: e.source,
       target: e.target,
@@ -150,25 +190,43 @@ export function DfgView({
       labelBgBorderRadius: 4,
       markerEnd: { type: MarkerType.ArrowClosed, color: EDGE_COLORS[e.kind], width: 16, height: 16 },
     }));
-    return { nodes: [...laneNodes, ...nodes], edges };
+
+    return { nodes: [...laneNodes, ...ritualNodes], edges: flowEdges, laneCount: renderLanes.length };
   }, [payload, mode, highlightActions]);
 
+  const fitGraph = useCallback((instance?: ReactFlowInstance | null) => {
+    const target = instance ?? flow.current;
+    if (!target) return;
+    requestAnimationFrame(() => target.fitView({ padding: 0.16, maxZoom: 1.0 }));
+  }, []);
+
+  useEffect(() => {
+    fitGraph();
+  }, [fitGraph, nodes, edges]);
+
+  const collapsedHeight = Math.min(height, Math.max(260, laneCount * 130 + 50));
+  const graphHeight = fillHeight ? height : collapsedHeight;
+
   return (
-    <div className="w-full rounded-xl border border-edge/70 bg-obsidian/70 overflow-hidden max-md:!h-[420px]" style={{ height }}>
+    <div className="w-full rounded-xl border border-edge/70 bg-obsidian/70 overflow-hidden" style={{ height: graphHeight }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         onInit={(instance) => {
           flow.current = instance;
-          requestAnimationFrame(() => instance.setViewport({ x: 48, y: 62, zoom: 0.78 }));
+          fitGraph(instance);
         }}
         onNodeClick={(_, node) => {
-          if (node.type === "ritual") {
+          if (node.type !== "ritual") return;
+          const ritualNode = payload.nodes.find((n) => n.id === node.id);
+          if (ritualNode && onRitualNodeClick) {
+            onRitualNodeClick(ritualNode);
+          } else {
             flow.current?.fitView({ nodes: [{ id: node.id }], duration: 350, padding: 0.65, maxZoom: 1.25 });
           }
         }}
-        minZoom={0.28}
+        minZoom={0.1}
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
         nodesDraggable={false}
@@ -182,11 +240,11 @@ export function DfgView({
   );
 }
 
-function LaneNode({ data }: { data: { label: string; color: string; width: number } }) {
+function LaneNode({ data }: { data: { label: string; color: string; width: number; height: number } }) {
   return (
     <div
-      className="h-[92px] rounded-xl border backdrop-blur-[1px] px-4 py-3 pointer-events-none"
-      style={{ width: data.width, background: `${data.color}08`, borderColor: `${data.color}30` }}
+      className="rounded-xl border backdrop-blur-[1px] px-4 py-3 pointer-events-none"
+      style={{ width: data.width, height: data.height, background: `${data.color}08`, borderColor: `${data.color}30` }}
     >
       <div className="text-[10px] uppercase tracking-[0.16em] font-mono" style={{ color: data.color }}>
         {data.label}
@@ -195,11 +253,20 @@ function LaneNode({ data }: { data: { label: string; color: string; width: numbe
   );
 }
 
-function RitualNode({ data }: { data: { label: string; frequency: number; dwell: number; apps: string[]; lane: Lane; highlight?: boolean } }) {
+interface RitualNodeData {
+  label: string;
+  frequency: number;
+  dwell: number;
+  apps: string[];
+  lane: Lane;
+  highlight?: boolean;
+}
+
+function RitualNode({ data }: { data: RitualNodeData }) {
   const laneColor = LANES.find((l) => l.id === data.lane)?.color ?? "#06B6D4";
   return (
     <div
-      className={`panel w-[212px] h-[92px] px-3.5 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.28)] ${
+      className={`panel w-[212px] h-[92px] px-3.5 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.28)] cursor-pointer transition-transform hover:-translate-y-0.5 ${
         data.highlight ? "!border-telemetry shadow-[0_0_22px_rgba(6,182,212,0.35)]" : ""
       }`}
       style={{ borderLeft: `3px solid ${laneColor}` }}
@@ -214,7 +281,7 @@ function RitualNode({ data }: { data: { label: string; frequency: number; dwell:
   );
 }
 
-function RitualNodeWithHandles(props: { data: { label: string; frequency: number; dwell: number; apps: string[]; lane: Lane; highlight?: boolean } }) {
+function RitualNodeWithHandles(props: { data: RitualNodeData }) {
   return (
     <div>
       <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />

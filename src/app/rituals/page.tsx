@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { DfgView, type GraphMode } from "@/components/DfgView";
 import { ProvenanceBadge } from "@/components/ProvenanceBadge";
 import { useByok } from "@/components/Shell";
-import type { DfgPayload } from "@/engine/types";
+import type { DfgNode, DfgPayload } from "@/engine/types";
 import type { Sop, Blueprint } from "@/engine/schemas";
 
 interface Cluster {
@@ -38,15 +40,23 @@ interface Bootstrap {
   };
 }
 
+function formatDwell(ms: number): string {
+  if (!ms) return "0s";
+  return ms >= 60000 ? `${(ms / 60000).toFixed(1)}m` : `${Math.max(1, Math.round(ms / 1000))}s`;
+}
+
 export default function RitualsPage() {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mode, setMode] = useState<GraphMode>("golden");
+  const [mode, setMode] = useState<GraphMode>("all");
   const [matched, setMatched] = useState<string | null>(null);
   const [synthBusy, setSynthBusy] = useState(false);
   const [detailTab, setDetailTab] = useState<"sop" | "blueprint">("sop");
   const [graphExpanded, setGraphExpanded] = useState(false);
+  const [nodeDetail, setNodeDetail] = useState<DfgNode | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const router = useRouter();
   const { key: byok } = useByok();
 
   async function load() {
@@ -68,7 +78,7 @@ export default function RitualsPage() {
       setMatched(m);
       sessionStorage.removeItem("rituallens:matched");
     }
-     
+    setTourOpen(localStorage.getItem("rituallens:guided-tour-dismissed") !== "1");
   }, []);
 
   useEffect(() => {
@@ -79,6 +89,31 @@ export default function RitualsPage() {
   }, [matched, data]);
 
   const selected = useMemo(() => data?.clusters.find((c) => c.id === selectedId) ?? null, [data, selectedId]);
+
+  function dismissTour() {
+    localStorage.setItem("rituallens:guided-tour-dismissed", "1");
+    setTourOpen(false);
+  }
+
+  function startCaptureTour() {
+    sessionStorage.setItem("rituallens:tour:capture", "1");
+    router.push("/agent");
+  }
+
+  function startPipelineTour() {
+    sessionStorage.setItem("rituallens:tour:pipeline", "1");
+    router.push("/pipeline");
+  }
+
+  function startAutomationTour() {
+    setMode("all");
+    setDetailTab("blueprint");
+    setNodeDetail(null);
+    router.push("/rituals");
+    window.setTimeout(() => {
+      document.getElementById("ritual-detail-workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }
 
   async function resynthesize() {
     if (!selected) return;
@@ -183,6 +218,47 @@ export default function RitualsPage() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="text-[12.5px] text-muted leading-relaxed">
+          Privacy-first desktop process discovery — local PII redaction, cross-app thread stitching, and automated SOP synthesis
+        </p>
+        <Link href="/agent" className="text-[12px] font-medium text-telemetry hover:text-cyan-300 transition-colors">
+          Try Live Capture →
+        </Link>
+      </div>
+
+      {tourOpen && (
+        <section className="panel px-4 py-3.5 border-telemetry/25" aria-labelledby="guided-tour-title">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <h2 id="guided-tour-title" className="text-[13.5px] font-semibold tracking-tight">
+                How RitualLens Works · 30-Second Guided Tour
+              </h2>
+              <p className="text-[11.5px] text-muted mt-1">
+                Three clicks: capture local telemetry, stitch interrupted work back together, then inspect the automation plan.
+              </p>
+            </div>
+            <button className="btn !px-2.5 !py-1 !text-[10.5px]" onClick={dismissTour} aria-label="Dismiss guided tour">
+              Dismiss
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <button className="panel !bg-obsidian px-3.5 py-3 text-left hover:border-telemetry/70 transition-colors" onClick={startCaptureTour}>
+              <span className="block text-[12px] font-semibold text-telemetry">1. Capture &amp; Scrub Locally</span>
+              <span className="block text-[11px] text-muted mt-1 leading-relaxed">Replay a 12-second desktop workflow and watch sensitive text redacted before upload.</span>
+            </button>
+            <button className="panel !bg-obsidian px-3.5 py-3 text-left hover:border-telemetry/70 transition-colors" onClick={startPipelineTour}>
+              <span className="block text-[12px] font-semibold text-telemetry">2. Untangle Distractions</span>
+              <span className="block text-[11px] text-muted mt-1 leading-relaxed">See how Hybrid SQL reconnects Slack interruptions to the invoice work they interrupted.</span>
+            </button>
+            <button className="panel !bg-obsidian px-3.5 py-3 text-left hover:border-telemetry/70 transition-colors" onClick={startAutomationTour}>
+              <span className="block text-[12px] font-semibold text-telemetry">3. Discover &amp; Automate</span>
+              <span className="block text-[11px] text-muted mt-1 leading-relaxed">Open all paths, detours, and the reviewed automation blueprint dry-run.</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* executive summary strip — every number computed live from Neon */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
         {strip.map((k) => (
@@ -206,7 +282,10 @@ export default function RitualsPage() {
           {data.clusters.map((c) => (
             <button
               key={c.id}
-              onClick={() => setSelectedId(c.id)}
+              onClick={() => {
+                setSelectedId(c.id);
+                setNodeDetail(null);
+              }}
               className={`panel w-full text-left px-4 py-3 transition-colors ${
                 selectedId === c.id ? "!border-telemetry/60" : "hover:border-edge/80"
               }`}
@@ -241,14 +320,14 @@ export default function RitualsPage() {
               <div className="flex flex-wrap items-center gap-3 mb-3">
                 <h2 className="text-[15px] font-semibold tracking-tight">{selected.name}</h2>
                 <ProvenanceBadge provenance={selected.provenance} />
-                <div className="ml-auto flex items-center gap-1.5">
-                  {(["golden", "exception", "shadow"] as GraphMode[]).map((m) => (
+                <div className="flex flex-wrap items-center gap-1.5 md:ml-auto max-w-full">
+                  {(["all", "golden", "exception", "shadow"] as GraphMode[]).map((m) => (
                     <button
                       key={m}
                       onClick={() => setMode(m)}
                       className={`btn !px-2.5 !py-1 !text-[11px] ${mode === m ? "!border-telemetry text-telemetry" : ""}`}
                     >
-                      {m === "golden" ? "Golden Path" : m === "exception" ? "Exceptions / Rework" : "Shadow-IT Bottlenecks"}
+                      {m === "all" ? "All Paths & Detours" : m === "golden" ? "Golden Path" : m === "exception" ? "Exceptions / Rework" : "Shadow-IT Bottlenecks"}
                     </button>
                   ))}
                   <button className="btn !px-2.5 !py-1 !text-[11px]" onClick={() => setGraphExpanded(true)}>⛶ fullscreen</button>
@@ -259,18 +338,18 @@ export default function RitualsPage() {
                 mode={mode}
                 height={560}
                 highlightActions={matched === selected.ritual_key ? selected.dfg.nodes.map((n) => n.action) : undefined}
+                onRitualNodeClick={setNodeDetail}
               />
               <div className="text-[10.5px] text-muted font-mono mt-2">
                 graph computed live from {selected.session_count} reconstructed sessions · edge width ∝ transition share · dwell = median time-in-step
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div id="ritual-detail-workspace" className="flex items-center justify-between gap-3 flex-wrap scroll-mt-24">
               <div className="segmented" role="tablist" aria-label="ritual detail">
                 <button data-active={detailTab === "sop"} onClick={() => setDetailTab("sop")}>SOP & Bottlenecks</button>
                 <button data-active={detailTab === "blueprint"} onClick={() => setDetailTab("blueprint")}>Automation Blueprint & Dry-Run</button>
               </div>
-              <span className="text-[10.5px] font-mono text-muted">one focused workspace — no side-by-side wall of text</span>
             </div>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {/* SOP panel */}
@@ -391,11 +470,13 @@ export default function RitualsPage() {
         )}
       </div>
 
+      {nodeDetail && <NodeDetailDrawer node={nodeDetail} onClose={() => setNodeDetail(null)} />}
+
       {graphExpanded && selected && (
         <div className="fixed inset-0 z-50 bg-black/78 backdrop-blur-sm p-5 flex flex-col" onClick={() => setGraphExpanded(false)}>
           <div className="flex items-center gap-3 pb-3" onClick={(e) => e.stopPropagation()}>
             <h2 className="text-[15px] font-semibold">{selected.name} — process map</h2>
-            <span className="text-[11px] font-mono text-muted">click a node to focus · pan/zoom enabled</span>
+            <span className="text-[11px] font-mono text-muted">click a node to inspect telemetry · pan/zoom enabled</span>
             <button className="btn ml-auto !py-1.5 !text-xs" onClick={() => setGraphExpanded(false)}>Close fullscreen</button>
           </div>
           <div className="flex-1 min-h-0" onClick={(e) => e.stopPropagation()}>
@@ -404,10 +485,104 @@ export default function RitualsPage() {
               mode={mode}
               height={Math.max(620, Math.round((typeof window !== "undefined" ? window.innerHeight : 900) - 120))}
               highlightActions={matched === selected.ritual_key ? selected.dfg.nodes.map((n) => n.action) : undefined}
+              onRitualNodeClick={setNodeDetail}
+              fillHeight
             />
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function NodeDetailDrawer({ node, onClose }: { node: DfgNode; onClose: () => void }) {
+  const evidence = node.evidence ?? [];
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/55 backdrop-blur-[2px] flex justify-end" onClick={onClose}>
+      <aside
+        className="h-full w-full sm:max-w-[430px] border-l border-edge bg-surface shadow-2xl overflow-y-auto scrollthin p-5"
+        onClick={(e) => e.stopPropagation()}
+        aria-label={`Telemetry detail for ${node.label}`}
+      >
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-telemetry">process step telemetry</div>
+            <h2 className="text-[18px] font-semibold tracking-tight mt-1">{node.label}</h2>
+            <p className="text-[11px] font-mono text-muted mt-1">{node.action}</p>
+          </div>
+          <button className="btn !px-2.5 !py-1 !text-[11px]" onClick={onClose}>Close</button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          <div className="panel !bg-obsidian p-2.5">
+            <div className="font-mono text-[15px] text-ink">×{node.frequency}</div>
+            <div className="text-[9px] text-muted mt-0.5">sessions</div>
+          </div>
+          <div className="panel !bg-obsidian p-2.5">
+            <div className="font-mono text-[15px] text-ink">{formatDwell(node.medianDwellMs)}</div>
+            <div className="text-[9px] text-muted mt-0.5">median dwell</div>
+          </div>
+          <div className="panel !bg-obsidian p-2.5">
+            <div className="font-mono text-[15px] text-ink">{node.apps.length}</div>
+            <div className="text-[9px] text-muted mt-0.5">apps</div>
+          </div>
+        </div>
+
+        <div className="panel !bg-obsidian px-3 py-2.5 mb-4">
+          <div className="text-[10px] font-mono text-muted uppercase mb-1">applications observed</div>
+          <div className="text-[12px] text-ink">{node.apps.join(" · ") || "—"}</div>
+        </div>
+
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-[13px] font-semibold font-mono text-telemetry">anonymized desktop events</h3>
+          <span className="badge badge-pass !text-[9.5px]">redacted</span>
+        </div>
+        <div className="space-y-2.5">
+          {evidence.length === 0 && (
+            <p className="text-[12px] text-muted">No event samples are attached to this node yet.</p>
+          )}
+          {evidence.map((e) => (
+            <article key={e.event_id} className="panel !bg-obsidian p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[12px] font-medium">{e.app_name}</span>
+                <span className="text-[10px] font-mono text-muted">{new Date(e.ts).toLocaleString()}</span>
+              </div>
+              <dl className="grid grid-cols-1 gap-1.5 text-[10.5px] font-mono">
+                <div className="flex gap-2">
+                  <dt className="text-muted w-24 shrink-0">app_bundle_id</dt>
+                  <dd className="text-ink/90 break-all">{e.app_bundle_id || "—"}</dd>
+                </div>
+                <div className="flex gap-2">
+                  <dt className="text-muted w-24 shrink-0">ax_role</dt>
+                  <dd className="text-ink/90">{e.ax_role || "—"}</dd>
+                </div>
+              </dl>
+              <div>
+                <div className="text-[9.5px] font-mono text-pass/75 uppercase mb-1">redacted event text</div>
+                <p className="text-[11px] text-muted leading-relaxed break-words">
+                  {e.ui_element_hint || e.window_title_redacted || "Redacted desktop telemetry event"}
+                </p>
+              </div>
+              <div>
+                <div className="text-[9.5px] font-mono text-muted/70 uppercase mb-1.5">redacted step trace</div>
+                <div className="flex flex-wrap gap-1">
+                  {e.step_trace.map((step, i) => (
+                    <span
+                      key={`${step}-${i}`}
+                      className={`badge !text-[9px] !py-0 ${step === node.action ? "badge-cyan" : ""}`}
+                    >
+                      {step.replace(/_/g, " ")}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <p className="text-[10px] font-mono text-muted/70 mt-4 leading-relaxed">
+          Only scrubbed text, accessibility metadata, timing, and canonical actions are shown. Raw window contents never leave the collector device.
+        </p>
+      </aside>
     </div>
   );
 }
