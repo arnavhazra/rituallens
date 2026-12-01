@@ -177,12 +177,23 @@ export default function PipelinePage() {
               <option>high</option>
             </select>
           </div>
-          <button className="btn" onClick={generateChaos} disabled={chaosBusy}>
-            {chaosBusy ? "generating + embedding + evaluating…" : "Generate chaos dataset"}
+          <button className="btn btn-primary" onClick={generateChaos} disabled={chaosBusy}>
+            {chaosBusy ? "Generating chaos dataset…" : "Generate chaos dataset"}
           </button>
         </div>
         {chaosResult && <p className="font-mono text-[11.5px] text-pass mt-2.5">{chaosResult}</p>}
       </div>
+
+      {busy && !result && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {[0, 1].map((i) => (
+            <div key={i} className="panel p-4">
+              <div className="skeleton h-4 w-56 mb-4" />
+              {[0, 1, 2, 3, 4].map((j) => <div key={j} className="skeleton h-11 w-full mb-2" />)}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* side-by-side swimlanes */}
       {result?.naive && result?.hybrid && (
@@ -215,8 +226,8 @@ export default function PipelinePage() {
                       <div key={s.session_key + s.actor_id} className="flex items-center gap-2.5 bg-obsidian rounded-md px-2.5 py-1.5">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: KIND_COLORS[kind] }} />
                         <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-mono truncate">{s.trace_text.split(" > ").slice(0, 4).join(" → ")}{s.trace_text.split(" > ").length > 4 ? " → …" : ""}</div>
-                          <div className="text-[9.5px] font-mono text-muted">{s.actor_id} · {s.event_count} events · {durMin}m · key {s.session_key}</div>
+                          <TimelineLane trace={s.trace_text} />
+                          <div className="text-[9.5px] font-mono text-muted">{s.actor_id} · {s.event_count} event{s.event_count === 1 ? "" : "s"} · {durMin}m · key {s.session_key}</div>
                         </div>
                         <span className="badge !text-[9px] shrink-0" style={{ color: KIND_COLORS[kind] }}>{kind}</span>
                       </div>
@@ -228,6 +239,39 @@ export default function PipelinePage() {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+function actionColor(action: string): string {
+  if (/slack|email|escalation|evidence/.test(action)) return "#71717a";
+  if (/fx_|spreadsheet/.test(action)) return "#F59E0B";
+  if (/approve|submit|export|close|complete/.test(action)) return "#10B981";
+  if (/queue_open|invoice_open|dispute_created|onboarding_started/.test(action)) return "#06B6D4";
+  return "#8b8b94";
+}
+
+function TimelineLane({ trace }: { trace: string }) {
+  const actions = trace.split(" > ").map((x) => x.trim()).filter(Boolean);
+  if (actions.length === 0) return <div className="h-6 rounded bg-edge/40" />;
+  const widthPct = 100 / Math.max(actions.length, 4);
+  return (
+    <div className="mb-1">
+      <div className="flex h-6 overflow-hidden rounded-md border border-edge/60 bg-black/25" title={actions.join(" → ")}>
+        {actions.slice(0, 24).map((action, i) => (
+          <div
+            key={`${action}-${i}`}
+            className="relative h-full border-r border-black/35 last:border-r-0"
+            style={{ width: `${widthPct}%`, background: `${actionColor(action)}33`, borderTop: `2px solid ${actionColor(action)}` }}
+            title={action}
+          >
+            <span className="absolute inset-0 px-1 truncate text-[8.5px] leading-6 font-mono text-ink/75">{action.replace(/_/g, " ")}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-2 mt-1 text-[8.5px] font-mono text-muted/70">
+        <span className="text-telemetry">trigger</span><span>ERP step</span><span className="text-bottleneck">spreadsheet</span><span>comms</span><span className="text-pass">terminal</span>
+      </div>
     </div>
   );
 }

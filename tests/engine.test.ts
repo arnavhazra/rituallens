@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { scrubText, auditResidualPii, amountBucket, entityAnchor } from "../src/engine/privacy";
-import { ngramEmbed, cosine, l2normalize, EMBEDDING_DIMS } from "../src/engine/embeddings";
-import { bcubed, boundaryF1, damerauLevenshtein, pairwiseAri, variantRecall, type EvalEvent } from "../src/engine/evals";
+import { ngramEmbed, cosine, EMBEDDING_DIMS } from "../src/engine/embeddings";
+import { bcubed, boundaryF1, damerauLevenshtein, pairwiseAri, type EvalEvent } from "../src/engine/evals";
 import { parseSqlSections } from "../src/engine/sessionizer";
 import { readFileSync } from "node:fs";
 import { generateDataset, scrubGenerated, RITUAL_TEMPLATES } from "../src/engine/synthetic";

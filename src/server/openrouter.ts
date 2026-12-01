@@ -36,10 +36,11 @@ interface ChatMessage {
 async function callOpenRouter(
   model: string,
   messages: ChatMessage[],
-  apiKey: string
+  apiKey: string,
+  timeoutMs = 12_000
 ): Promise<string> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 12_000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let res: Response;
   try {
     res = await Promise.race([
@@ -54,7 +55,7 @@ async function callOpenRouter(
         body: JSON.stringify({ model, messages, temperature: 0.2, max_tokens: 6144 }),
         signal: ctrl.signal,
       }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("attempt timeout")), 12_000)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("attempt timeout")), timeoutMs)),
     ]);
   } finally {
     clearTimeout(timer);
@@ -83,7 +84,11 @@ export interface StructuredCallOptions<T> {
   cacheBypass?: boolean;
   repair?: (raw: string) => string;
   fallback: () => T;
+  normalize?: (data: T) => T;
   vision?: boolean;
+  perModelTimeoutMs?: number;
+  maxModels?: number;
+  maxTotalMs?: number;
 }
 
 export interface StructuredCallResult<T> {
@@ -92,12 +97,14 @@ export interface StructuredCallResult<T> {
   latencyMs: number;
 }
 
+export function llmCacheKey(input: { task: string; promptVersion: string; messages: unknown; chain: string[] }): string {
+  return sha256hex(JSON.stringify({ task: input.task, v: input.promptVersion, m: input.messages, chain: input.chain }));
+}
+
 export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Promise<StructuredCallResult<T>> {
   const started = performance.now();
   const chain = opts.chain ?? TEXT_CHAIN;
-  const cacheKey = sha256hex(
-    JSON.stringify({ task: opts.task, v: opts.promptVersion, m: opts.messages, chain })
-  );
+  const cacheKey = llmCacheKey({ task: opts.task, promptVersion: opts.promptVersion, messages: opts.messages, chain });
   const runner = makeRunner();
 
   if (!opts.cacheBypass) {
@@ -110,7 +117,7 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
         const parsed = opts.schema.safeParse(hit[0].response);
         if (parsed.success) {
           return {
-            data: parsed.data,
+            data: opts.normalize ? opts.normalize(parsed.data) : parsed.data,
             provenance: { kind: "cache", model: hit[0].model },
             latencyMs: performance.now() - started,
           };
@@ -122,46 +129,60 @@ export async function structuredLlmCall<T>(opts: StructuredCallOptions<T>): Prom
   }
 
   const apiKey = opts.byokKey || process.env.OPENROUTER_API_KEY;
-  console.log("llm:key present:", !!apiKey);
-  const deadline = started + 30_000; // stay well inside the 60s function budget
+  const perModelTimeoutMs = opts.perModelTimeoutMs ?? 12_000;
+  const maxModels = opts.maxModels ?? chain.length;
+  const deadline = started + (opts.maxTotalMs ?? 30_000); // stay well inside the 60s function budget
   if (apiKey) {
-    for (const model of chain) {
-      console.log("llm:trying", model, Math.round(performance.now() - started));
+    for (const model of chain.slice(0, maxModels)) {
       if (performance.now() > deadline) break;
       // nemotron-3.5-lightning is text-only — never used for image input
       if (opts.vision && model.includes("lightning")) continue;
       for (let attempt = 0; attempt < 2; attempt++) {
+        if (performance.now() > deadline) break;
         try {
-          const raw = await callOpenRouter(model, opts.messages, apiKey);
+          const remainingMs = Math.max(750, deadline - performance.now());
+          const raw = await callOpenRouter(model, opts.messages, apiKey, Math.min(perModelTimeoutMs, remainingMs));
           const cleaned = stripFences(opts.repair ? opts.repair(raw) : raw);
           const parsed = opts.schema.safeParse(JSON.parse(cleaned));
           if (!parsed.success) {
             if (attempt === 0) continue; // one bounded repair retry
             break;
           }
+          const normalized = opts.normalize ? opts.normalize(parsed.data) : parsed.data;
           try {
             await runner.query(
               `insert into llm_cache (cache_key, model, response) values ($1,$2,$3) on conflict (cache_key) do nothing`,
-              [cacheKey, model, JSON.stringify(parsed.data)]
+              [cacheKey, model, JSON.stringify(normalized)]
             );
           } catch {
             // cache write failure is non-fatal
           }
           return {
-            data: parsed.data,
+            data: normalized,
             provenance: { kind: "live", model },
             latencyMs: performance.now() - started,
           };
-        } catch (err) {
-          console.log("llm:err", model, String(err).slice(0, 80));
+        } catch {
           break; // next model in chain
         }
       }
     }
   }
 
+  const fallbackData = opts.normalize ? opts.normalize(opts.fallback()) : opts.fallback();
+  if (!opts.cacheBypass) {
+    try {
+      await runner.query(
+        `insert into llm_cache (cache_key, model, response) values ($1,$2,$3) on conflict (cache_key) do nothing`,
+        [cacheKey, "deterministic-local", JSON.stringify(fallbackData)]
+      );
+    } catch {
+      // cache write failure is non-fatal
+    }
+  }
+
   return {
-    data: opts.fallback(),
+    data: fallbackData,
     provenance: { kind: "fallback", model: "deterministic" },
     latencyMs: performance.now() - started,
   };

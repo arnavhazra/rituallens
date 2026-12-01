@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DfgView, type GraphMode } from "@/components/DfgView";
+import { ProvenanceBadge } from "@/components/ProvenanceBadge";
 import { useByok } from "@/components/Shell";
 import type { DfgPayload } from "@/engine/types";
 import type { Sop, Blueprint } from "@/engine/schemas";
@@ -15,6 +16,7 @@ interface Cluster {
   blueprint: Blueprint | null;
   automation_score: number;
   weekly_hours: number;
+  weekly_hours_recoverable: number;
   happy_path_ratio: number;
   shadow_it: boolean;
   provenance: string;
@@ -43,6 +45,8 @@ export default function RitualsPage() {
   const [mode, setMode] = useState<GraphMode>("golden");
   const [matched, setMatched] = useState<string | null>(null);
   const [synthBusy, setSynthBusy] = useState(false);
+  const [detailTab, setDetailTab] = useState<"sop" | "blueprint">("sop");
+  const [graphExpanded, setGraphExpanded] = useState(false);
   const { key: byok } = useByok();
 
   async function load() {
@@ -146,8 +150,14 @@ export default function RitualsPage() {
   }
   if (!data) {
     return (
-      <div className="flex items-center gap-3 text-muted text-sm py-20 justify-center">
-        <span className="livedot" /> Reconstructing rituals from live Neon telemetry…
+      <div className="space-y-4" aria-label="loading rituals">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          {Array.from({ length: 7 }).map((_, i) => <div key={i} className="skeleton h-[68px]" />)}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
+          <div className="space-y-2.5">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-[112px]" />)}</div>
+          <div className="skeleton h-[640px]" />
+        </div>
       </div>
     );
   }
@@ -213,7 +223,7 @@ export default function RitualsPage() {
               <div className="flex items-center gap-2.5 mt-2 text-[10.5px] font-mono">
                 <span className="text-muted">{c.session_count} sess</span>
                 <span className="text-muted">{Math.round(c.avg_duration_seconds / 60)}m avg</span>
-                <span className="text-bottleneck">{c.weekly_hours}h/wk</span>
+                <span className="text-bottleneck" title={`${c.weekly_hours}h/wk observed cost`}>{c.weekly_hours_recoverable}h/wk recoverable</span>
                 <span className="text-pass">{Math.round(c.automation_score * 100)}% auto</span>
               </div>
               <div className="flex items-center gap-1.5 mt-1.5">
@@ -230,7 +240,7 @@ export default function RitualsPage() {
             <div className="panel p-4">
               <div className="flex flex-wrap items-center gap-3 mb-3">
                 <h2 className="text-[15px] font-semibold tracking-tight">{selected.name}</h2>
-                <span className="badge badge-pass !text-[10px]">{selected.provenance}</span>
+                <ProvenanceBadge provenance={selected.provenance} />
                 <div className="ml-auto flex items-center gap-1.5">
                   {(["golden", "exception", "shadow"] as GraphMode[]).map((m) => (
                     <button
@@ -241,11 +251,13 @@ export default function RitualsPage() {
                       {m === "golden" ? "Golden Path" : m === "exception" ? "Exceptions / Rework" : "Shadow-IT Bottlenecks"}
                     </button>
                   ))}
+                  <button className="btn !px-2.5 !py-1 !text-[11px]" onClick={() => setGraphExpanded(true)}>⛶ fullscreen</button>
                 </div>
               </div>
               <DfgView
                 payload={selected.dfg}
                 mode={mode}
+                height={560}
                 highlightActions={matched === selected.ritual_key ? selected.dfg.nodes.map((n) => n.action) : undefined}
               />
               <div className="text-[10.5px] text-muted font-mono mt-2">
@@ -253,9 +265,16 @@ export default function RitualsPage() {
               </div>
             </div>
 
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="segmented" role="tablist" aria-label="ritual detail">
+                <button data-active={detailTab === "sop"} onClick={() => setDetailTab("sop")}>SOP & Bottlenecks</button>
+                <button data-active={detailTab === "blueprint"} onClick={() => setDetailTab("blueprint")}>Automation Blueprint & Dry-Run</button>
+              </div>
+              <span className="text-[10.5px] font-mono text-muted">one focused workspace — no side-by-side wall of text</span>
+            </div>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
               {/* SOP panel */}
-              <div className="panel p-4 min-w-0">
+              <div className={`panel p-4 min-w-0 ${detailTab === "sop" ? "xl:col-span-2" : "hidden"}`}>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-[13px] font-semibold font-mono text-telemetry">Structured SOP</h3>
                   <div className="flex gap-1.5">
@@ -310,7 +329,7 @@ export default function RitualsPage() {
                         ROI <span className="text-pass">{selected.sop.roi.weekly_hours_recoverable}h/wk</span> recoverable ·{" "}
                         {Math.round(selected.sop.roi.automation_feasibility * 100)}% feasible
                       </span>
-                      <span className="badge badge-pass !text-[9.5px]">{selected.provenance}</span>
+                      <ProvenanceBadge provenance={selected.provenance} className="!text-[9.5px]" />
                     </div>
                   </div>
                 ) : (
@@ -319,7 +338,7 @@ export default function RitualsPage() {
               </div>
 
               {/* automation blueprint panel */}
-              <div className="panel p-4 min-w-0">
+              <div className={`panel p-4 min-w-0 ${detailTab === "blueprint" ? "xl:col-span-2" : "hidden"}`}>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-[13px] font-semibold font-mono text-telemetry">Automation Blueprint</h3>
                   <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={exportPlaywright}>Export Playwright TS</button>
@@ -371,6 +390,24 @@ export default function RitualsPage() {
           </div>
         )}
       </div>
+
+      {graphExpanded && selected && (
+        <div className="fixed inset-0 z-50 bg-black/78 backdrop-blur-sm p-5 flex flex-col" onClick={() => setGraphExpanded(false)}>
+          <div className="flex items-center gap-3 pb-3" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-[15px] font-semibold">{selected.name} — process map</h2>
+            <span className="text-[11px] font-mono text-muted">click a node to focus · pan/zoom enabled</span>
+            <button className="btn ml-auto !py-1.5 !text-xs" onClick={() => setGraphExpanded(false)}>Close fullscreen</button>
+          </div>
+          <div className="flex-1 min-h-0" onClick={(e) => e.stopPropagation()}>
+            <DfgView
+              payload={selected.dfg}
+              mode={mode}
+              height={Math.max(620, Math.round((typeof window !== "undefined" ? window.innerHeight : 900) - 120))}
+              highlightActions={matched === selected.ritual_key ? selected.dfg.nodes.map((n) => n.action) : undefined}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

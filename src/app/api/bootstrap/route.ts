@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { makeRunner } from "@/server/db";
 import { buildDfg, type SessionWithEvents, type SessionEvent } from "@/engine/clustering";
-import { RITUAL_DEFS } from "@/server/rituals";
+import { RITUAL_DEFS, measuredWeeklyRecoverableHours } from "@/server/rituals";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -65,6 +65,7 @@ export async function GET() {
       const avgDuration = durations.length ? durations.reduce((a: number, b: number) => a + b, 0) / durations.length : 0;
       clusterPayloads.push({
         ...c,
+        weekly_hours_recoverable: measuredWeeklyRecoverableHours(Number(c.weekly_hours ?? 0), Number(c.automation_score ?? 0)),
         session_count: sessionEvents.length,
         avg_duration_seconds: Math.round(avgDuration),
         dfg,
@@ -83,10 +84,7 @@ export async function GET() {
         active_actors: Number(agg?.active_actors ?? 0),
         ritual_count: clusters.length,
         weekly_hours_recoverable: Math.round(
-          clusterPayloads.reduce((a: number, c) => {
-            const roi = (c.sop as { roi?: { weekly_hours_recoverable?: number } } | null)?.roi?.weekly_hours_recoverable ?? 0;
-            return a + Number(roi);
-          }, 0) * 10
+          clusterPayloads.reduce((a: number, c) => a + Number(c.weekly_hours_recoverable ?? 0), 0) * 10
         ) / 10,
         weekly_hours_total: Math.round(Number(totalWeekly) * 10) / 10,
         shadow_it_count: clusters.filter((c) => c.shadow_it).length,

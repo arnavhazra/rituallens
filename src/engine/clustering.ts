@@ -69,6 +69,7 @@ export interface DfgOptions {
 export function buildDfg(sessions: SessionWithEvents[], opts?: DfgOptions): DfgPayload {
   const nodeFreq = new Map<string, { count: number; dwells: number[]; apps: Set<string> }>();
   const edgeCounts = new Map<string, { count: number; total: number }>();
+  const edgeTransitionMs = new Map<string, number[]>();
   const outTotals = new Map<string, number>();
 
   for (const s of sessions) {
@@ -100,6 +101,15 @@ export function buildDfg(sessions: SessionWithEvents[], opts?: DfgOptions): DfgP
       edgeCounts.set(key, entry);
       outTotals.set(trace[i - 1], (outTotals.get(trace[i - 1]) ?? 0) + 1);
     }
+    for (let i = 1; i < s.events.length; i++) {
+      const prev = s.events[i - 1];
+      const cur = s.events[i];
+      if (!prev.canonical_action || !cur.canonical_action || prev.canonical_action === cur.canonical_action) continue;
+      const key = `${prev.canonical_action}->${cur.canonical_action}`;
+      const arr = edgeTransitionMs.get(key) ?? [];
+      arr.push(Math.max(0, new Date(cur.ts).getTime() - new Date(prev.ts).getTime()));
+      edgeTransitionMs.set(key, arr);
+    }
   }
 
   const golden = opts?.goldenPath ?? [];
@@ -122,7 +132,7 @@ export function buildDfg(sessions: SessionWithEvents[], opts?: DfgOptions): DfgP
     if (goldenPairs.has(key) && pct >= 0.5) kind = "golden";
     else if (/fx_|bankdetail|escalation/.test(target)) kind = "shadow";
     else if (goldenPairs.has(key)) kind = "golden";
-    return { source, target, count: v.count, pct, kind };
+    return { source, target, count: v.count, pct, kind, medianTransitionMs: median(edgeTransitionMs.get(key) ?? []) };
   });
 
   return { nodes, edges };

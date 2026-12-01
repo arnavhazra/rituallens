@@ -128,6 +128,46 @@ export function inferRitualKey(actions: string[]): string | null {
   return bestHits >= 2 ? best : null;
 }
 
+export function measuredWeeklyRecoverableHours(weeklyHours: number, automationScore: number): number {
+  return Math.round(weeklyHours * automationScore * 10) / 10;
+}
+
+export function sopSynthesisMessages(
+  ritualKey: string,
+  stats: { sessions: number; weeklyHours: number }
+): { role: "system" | "user"; content: string }[] {
+  const def = RITUAL_DEFS[ritualKey];
+  return [
+    {
+      role: "system",
+      content:
+        "You write precise standard operating procedures for back-office rituals discovered by process mining. " +
+        "Respond with strict JSON matching: {ritual_name, business_purpose, trigger_condition, steps: [{order, action, application, detail}], " +
+        "variants: [{name, description}], bottlenecks: [{step, issue, weekly_cost_hours}], shadow_it_workaround: string|null, " +
+        "roi: {weekly_hours_recoverable, automation_feasibility, assumptions}}. No markdown, JSON only.",
+    },
+    {
+      role: "user",
+      content:
+        `Ritual: ${def.name}. Canonical steps: ${def.steps.map((s) => `${s.action} (${s.application})`).join(" → ")}. ` +
+        `Observed sessions in tenant: ${stats.sessions}. Weekly hours cost: ${stats.weeklyHours}. ` +
+        `Known variants: ${def.variants.map((v) => v.name).join("; ")}. Write the SOP.`,
+    },
+  ];
+}
+
+export function enforceMeasuredRoi(sop: Sop, ritualKey: string, weeklyHours: number): Sop {
+  const def = RITUAL_DEFS[ritualKey];
+  return {
+    ...sop,
+    roi: {
+      ...sop.roi,
+      weekly_hours_recoverable: measuredWeeklyRecoverableHours(weeklyHours, def.automation_score),
+      automation_feasibility: def.automation_score,
+    },
+  };
+}
+
 export function synthesizeSop(ritualKey: string, stats: { sessions: number; weeklyHours: number }): Sop {
   const def = RITUAL_DEFS[ritualKey];
   return {
@@ -139,7 +179,7 @@ export function synthesizeSop(ritualKey: string, stats: { sessions: number; week
     bottlenecks: def.bottlenecks,
     shadow_it_workaround: def.shadow_it,
     roi: {
-      weekly_hours_recoverable: Math.round(stats.weeklyHours * def.automation_score * 10) / 10,
+      weekly_hours_recoverable: measuredWeeklyRecoverableHours(stats.weeklyHours, def.automation_score),
       automation_feasibility: def.automation_score,
       assumptions: `Derived from ${stats.sessions} observed sessions in the synthetic demo tenant; automation feasibility reflects step-kind composition (API-automatable vs judgment-gated).`,
     },

@@ -12,6 +12,7 @@
     "db:setup": "tsx scripts/db-setup.ts",
     "seed": "tsx scripts/seed.ts",
     "eval:ci": "tsx scripts/eval-ci.ts",
+    "warm:llm-cache": "tsx scripts/warm-llm-cache.mts",
     "smoke": "playwright test"
   },
   "dependencies": {
