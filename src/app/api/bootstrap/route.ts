@@ -63,9 +63,20 @@ export async function GET() {
       const def = RITUAL_DEFS[c.ritual_key];
       const dfg = buildDfg(sessionEvents, { goldenPath: def?.goldenPath ?? [] });
       const avgDuration = durations.length ? durations.reduce((a: number, b: number) => a + b, 0) / durations.length : 0;
+      const measuredRecoverable = measuredWeeklyRecoverableHours(Number(c.weekly_hours ?? 0), Number(c.automation_score ?? 0));
+      const sop = c.sop && typeof c.sop === "object"
+        ? {
+            ...(c.sop as Record<string, unknown>),
+            roi: {
+              ...(((c.sop as { roi?: Record<string, unknown> }).roi) ?? {}),
+              weekly_hours_recoverable: measuredRecoverable,
+            },
+          }
+        : c.sop;
       clusterPayloads.push({
         ...c,
-        weekly_hours_recoverable: measuredWeeklyRecoverableHours(Number(c.weekly_hours ?? 0), Number(c.automation_score ?? 0)),
+        sop,
+        weekly_hours_recoverable: measuredRecoverable,
         session_count: sessionEvents.length,
         avg_duration_seconds: Math.round(avgDuration),
         dfg,
