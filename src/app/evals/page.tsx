@@ -200,12 +200,10 @@ export default function EvalsPage() {
   ];
 
   const latestRun = runs[0] ?? null;
-  const latestRunLeakage = latestRun?.metrics.pii_leakage_rate ?? 1;
-  const latestRunHybrid = latestRun?.metrics.hybrid_bcubed_f1 ?? 0;
-  const latestRunNaive = latestRun?.metrics.naive_bcubed_f1 ?? 1;
-  const latestRunImprovement = latestRunHybrid - latestRunNaive;
-  const privacyReady = latestRun !== null && latestRunLeakage === 0;
-  const accuracyReady = latestRun !== null && latestRunHybrid >= 0.8 && latestRunHybrid > latestRunNaive + 0.15;
+  const naiveValues = latest.map((r) => r.metrics.naive_bcubed_f1).filter((v): v is number => typeof v === "number");
+  const naiveAvg = naiveValues.length ? naiveValues.reduce((a, b) => a + b, 0) / naiveValues.length : 0;
+  const privacyReady = latest.length > 0 && Boolean(gateCards[0]?.ok);
+  const accuracyReady = latest.length > 0 && Boolean(gateCards[1]?.ok && gateCards[2]?.ok);
 
   function reviewLatestRun() {
     setAdvancedOpen(true);
@@ -263,8 +261,8 @@ export default function EvalsPage() {
               <div className="flex items-center gap-4 flex-1">
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-telemetry/10 border border-telemetry/30 text-telemetry" aria-hidden="true">✓</span>
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-telemetry">Active workflow{latestRun ? ` · ${latestRun.label}` : ""}</div>
-                  <h2 className="text-[18px] md:text-[20px] font-semibold mt-1">Latest quality run {privacyReady && accuracyReady ? "passed all safety checks" : "needs review"}</h2>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-telemetry">Release readiness{latest.length ? ` · ${latest.length} workflow${latest.length === 1 ? "" : "s"}` : ""}</div>
+                  <h2 className="text-[18px] md:text-[20px] font-semibold mt-1">Latest quality checks {privacyReady && accuracyReady ? "passed all safety checks" : "need review"}</h2>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3 xl:justify-end">
@@ -290,13 +288,13 @@ export default function EvalsPage() {
               </div>
               <blockquote className="rounded-xl border border-edge/60 bg-obsidian/50 px-4 py-4 text-[15px] leading-relaxed">
                 {privacyReady
-                  ? "“No sensitive invoice or message text left this computer in the latest run.”"
+                  ? "“No sensitive invoice or message text left this computer in the latest checks.”"
                   : "“At least one private-detail check did not pass, so do not trust this release yet.”"}
               </blockquote>
               <div className="space-y-3 mt-5 text-[13px]">
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Private detail leakage</span><span className={`font-mono font-semibold ${privacyReady ? "text-pass" : "text-pii"}`}>{latestRun ? leakageLabel(latestRunLeakage) : "not reported"}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Private detail leakage</span><span className={`font-mono font-semibold ${privacyReady ? "text-pass" : "text-pii"}`}>{gateCards[0]?.display ?? "not reported"}</span></div>
                 <div className="flex items-center justify-between gap-4"><span className="text-muted">Required gate</span><span className="font-mono">must be zero</span></div>
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Latest run</span><span className="font-mono text-[11px]">{latestRun ? new Date(latestRun.created_at).toLocaleString() : "not reported"}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Newest saved run</span><span className="font-mono text-[11px]">{latestRun ? new Date(latestRun.created_at).toLocaleString() : "not reported"}</span></div>
               </div>
               <p className="text-[11.5px] text-muted mt-5 flex gap-2"><span className="text-pass" aria-hidden="true">✓</span>Redaction happens on the device before files or summaries are saved.</p>
             </div>
@@ -315,9 +313,9 @@ export default function EvalsPage() {
                   : "“Context-aware stitching is not yet clearly better than time-only, so review the technical results.”"}
               </blockquote>
               <div className="space-y-3 mt-5 text-[13px]">
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Context-aware accuracy</span><span className={`font-mono font-semibold ${latestRunHybrid >= 0.8 ? "text-pass" : "text-pii"}`}>{percentLabel(latestRunHybrid)}</span></div>
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Time-only accuracy</span><span className="font-mono">{percentLabel(latestRunNaive)}</span></div>
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Improvement</span><span className={`font-mono font-semibold ${latestRunHybrid > latestRunNaive + 0.15 ? "text-pass" : "text-bottleneck"}`}>{Math.round(latestRunImprovement * 100)} points</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Context-aware accuracy</span><span className={`font-mono font-semibold ${gateCards[1]?.ok ? "text-pass" : "text-pii"}`}>{gateCards[1]?.display ?? "not reported"}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Average time-only accuracy</span><span className="font-mono">{percentLabel(naiveAvg)}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Improvement</span><span className={`font-mono font-semibold ${gateCards[2]?.ok ? "text-pass" : "text-bottleneck"}`}>{gateCards[2]?.display ?? "not reported"}</span></div>
               </div>
               <p className="text-[11.5px] text-muted mt-5 flex gap-2"><span className="text-pass" aria-hidden="true">✓</span>Window switches and interruptions are stitched into one coherent work story.</p>
             </div>
