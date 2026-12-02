@@ -29,6 +29,34 @@ test("/agent renders collector posture and demo controls", async ({ page }) => {
   await expect(page.locator("text=/private details sent to cloud/i")).toBeVisible();
 });
 
+test("workflow handoff saves the staged demo before navigation", async ({ page }) => {
+  let posts = 0;
+  let eventCount = 0;
+  await page.route("**/api/ingest/events", async (route) => {
+    posts += 1;
+    const body = route.request().postDataJSON() as { events?: unknown[] };
+    eventCount = body.events?.length ?? 0;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ accepted: eventCount, rejected: 0, sessions_reconstructed: 1, matched_rituals: ["ap-3way-invoice"] }),
+    });
+  });
+
+  await page.goto("/agent");
+  await page.getByText("Run the 12-second demo", { exact: true }).click();
+  await page.getByText("Technical inspection details and verification").click();
+  await page.getByRole("button", { name: "2x" }).click();
+  await expect(page.getByText("Demo complete").first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("9 actions ready")).toBeVisible({ timeout: 15000 });
+  await Promise.all([
+    page.waitForURL("**/rituals", { timeout: 10000 }),
+    page.getByText("Then review the workflow map", { exact: false }).click(),
+  ]);
+  expect(posts).toBe(1);
+  expect(eventCount).toBe(9);
+});
+
 test("/pipeline renders comparison and /evals renders gates", async ({ page }) => {
   await page.goto("/pipeline");
   await expect(page.locator("text=Stress-test with messier real-world work")).toBeVisible();
