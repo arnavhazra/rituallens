@@ -48,6 +48,18 @@ function formatDwell(ms: number): string {
   return ms >= 60000 ? `${(ms / 60000).toFixed(1)}m` : `${Math.max(1, Math.round(ms / 1000))}s`;
 }
 
+function automationRecommendation(cluster: Cluster): string {
+  const automatableSteps = (cluster.blueprint?.steps ?? [])
+    .filter((step) => step.kind !== "human_approval_gate")
+    .sort((a, b) => (b.manual_seconds - b.automated_seconds) - (a.manual_seconds - a.automated_seconds));
+  const focus = automatableSteps[0];
+  if (!focus) return `Review the draft automation plan for ${cluster.name}.`;
+  const approvalNote = cluster.blueprint?.steps.some((step) => step.kind === "human_approval_gate")
+    ? " A person still makes the final decision."
+    : "";
+  return `Start with “${actionLabel(focus.action)}” — the plan automates that repetitive step.${approvalNote}`;
+}
+
 export default function RitualsPage() {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -305,7 +317,7 @@ export default function RitualsPage() {
               <div className="panel p-6 md:p-7 border-telemetry/20">
                 <span className="badge badge-cyan mb-4">✦ Recommended</span>
                 <h2 className="text-[26px] md:text-[30px] font-semibold tracking-[-0.03em]">Best first automation</h2>
-                <p className="text-[17px] text-ink/90 mt-4">Draft the reply after the total is copied.</p>
+                <p className="text-[17px] text-ink/90 mt-4">{automationRecommendation(topOpportunity)}</p>
                 <p className="text-[13px] text-muted mt-2">Could return about {topOpportunity.weekly_hours_recoverable.toFixed(1)} hours every week.</p>
                 <div className="flex flex-wrap items-center gap-3 mt-7">
                   <button className="btn btn-primary !px-6 !py-3 !text-[14px]" onClick={openTopAutomationPlan}>Guide me through this automation →</button>
