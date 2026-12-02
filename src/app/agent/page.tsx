@@ -51,6 +51,13 @@ const REPLAY_SCRIPT: ReplayLine[] = [
   { at: 10400, app: "NetSuite", hint: "Approve vendor bill INV-3197 for Acme Industrial, remit to IBAN DE89370400440532013000", title: "NetSuite — Approve INV-3197", action: "approve", etype: "click" },
 ];
 
+const DEMO_STEPS = [
+  { at: 2000, time: "00:02", title: "Invoice window opened", detail: "App: PDF Viewer / Accounts Payable", status: "Window focus detected" },
+  { at: 5000, time: "00:05", title: "Total copied", detail: "Action: selection copied from invoice summary", status: "Clipboard text masked" },
+  { at: 8000, time: "00:08", title: "Switched to email", detail: "App: Mail Client / Vendor approval thread", status: "Window switch recorded" },
+  { at: 12000, time: "00:12", title: "Sent reply", detail: "Action: approval reply completed", status: "Routine completed" },
+];
+
 const BUNDLES: Record<string, { bundle: string; domain: string | null }> = {
   NetSuite: { bundle: "com.netsuite.erp", domain: "netsuite.com" },
   Excel: { bundle: "com.microsoft.excel", domain: null },
@@ -95,6 +102,7 @@ export default function AgentPage() {
   const [captureLog, setCaptureLog] = useState<string[]>([]);
   const [dragState, setDragState] = useState<null | { rows: number; errors: string[]; result: { ok: boolean; text: string } | null }>(null);
   const [uploading, setUploading] = useState(false);
+  const [inspectionOpen, setInspectionOpen] = useState(false);
   const [displayMediaSupported, setDisplayMediaSupported] = useState<boolean | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -534,9 +542,120 @@ numbers, and identifiers should already be replaced with safe tokens.`;
 
   return (
     <div className="space-y-4">
-      <PageIntro step="Capture" title="Watch private desktop work become safe data">
-        Start the short invoice demo. RitualLens hides names, amounts, and other private details inside the browser, then shows exactly what would be uploaded before you save it.
+      <PageIntro step="Operations space / Capture & inspection" title="Capture">
+        Watch a 12-second invoice-work demo and see what stays private.
       </PageIntro>
+
+      <section className="panel overflow-hidden" aria-labelledby="capture-demo-title">
+        <div className="px-5 md:px-7 pt-5 md:pt-6 pb-5 border-b border-edge/70">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 id="capture-demo-title" className="text-[22px] md:text-[26px] font-semibold tracking-[-0.02em]">12-second invoice work demo</h2>
+              <p className="text-[13px] md:text-[14px] text-muted mt-1.5">Simulated routine: processing an Accounts Payable invoice PDF into email.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="badge badge-cyan font-mono">00:12</span>
+              <span className={`badge ${replayDone ? "badge-pass" : replayStarted ? "badge-cyan" : ""}`}>{replayDone ? "Demo complete" : replayStarted ? "Demo running" : "Ready to simulate"}</span>
+            </div>
+          </div>
+          <div className="progress-track mt-5" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={replayProgress} aria-label="Demo replay progress">
+            <div className="progress-fill" style={{ width: `${replayProgress}%` }} />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 px-5 md:px-7 py-5">
+          {DEMO_STEPS.map((step, index) => {
+            const active = replayStarted && replayClock >= step.at - 1200;
+            const complete = replayDone || replayClock >= step.at;
+            return (
+              <div key={step.time} className={`rounded-2xl border p-4 min-h-[132px] transition-colors ${active ? "border-telemetry/65 bg-telemetry/[0.055]" : "border-edge/70 bg-obsidian/55"}`}>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="font-mono text-[12px] text-telemetry">{step.time}</span>
+                  <span className={`badge !text-[9.5px] ${complete ? "badge-pass" : ""}`}>Step {index + 1}</span>
+                </div>
+                <div className="text-[15px] font-semibold leading-snug">{step.title}</div>
+                <div className="text-[11.5px] text-muted mt-1 leading-relaxed">{step.detail}</div>
+                <div className="text-[10.5px] font-mono text-muted/80 mt-3">{step.status}</div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 px-5 md:px-7 py-5 border-t border-edge/70 bg-black/10">
+          <button className="btn btn-primary !px-6 !py-3 !text-[14px]" onClick={toggleReplay}>
+            {replaying ? "Pause demo" : replayDone ? "Run the 12-second demo again" : replayStarted ? "Resume demo" : "Run the 12-second demo"}
+          </button>
+          <button className="btn" onClick={() => { setInspectionOpen(true); injectPiiTest(); }}>How privacy is checked</button>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-[12px] text-muted">Finished inspection?</span>
+            <button className="btn" onClick={() => router.push("/rituals")}>Then review the workflow map →</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 xl:grid-cols-2 gap-4" aria-label="Privacy evidence">
+        <div className="panel p-5 md:p-6">
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-[19px] font-semibold">What the app sees</h2>
+              <p className="text-[12.5px] text-muted mt-1">Safe structural labels and events collected locally.</p>
+            </div>
+            <span className="badge badge-pass">Sanitized</span>
+          </div>
+          <div className="space-y-2.5">
+            {(pipeline.length > 0 ? pipeline.slice(0, 4).map((row) => row.redacted) : [
+              "Invoice window opened (PDF Reader)",
+              "Total copied from summary row",
+              "Switched to Outlook window",
+              "Reply sent to vendor contact",
+            ]).map((text, index) => (
+              <div key={`${text}-${index}`} className="rounded-xl border border-edge/60 bg-obsidian/55 px-4 py-3">
+                <div className="flex gap-3">
+                  <span className="text-pass mt-0.5" aria-hidden="true">✓</span>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium break-words">{text}</div>
+                    <div className="text-[10.5px] text-muted mt-1">Only the safe label and timing are retained.</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted mt-4 rounded-xl border border-edge/60 bg-obsidian/45 px-4 py-3">Only high-level interaction timestamps and application names are retained.</p>
+        </div>
+        <div className="panel p-5 md:p-6">
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <h2 className="text-[19px] font-semibold">What never leaves this computer</h2>
+              <p className="text-[12.5px] text-muted mt-1">Private data is detected and shielded before saving.</p>
+            </div>
+            <span className="badge badge-pass">0 bytes transmitted</span>
+          </div>
+          <div className="space-y-2.5 font-mono text-[12px]">
+            {[
+              ["Invoice number", "[REDACTED]", "shielded on device"],
+              ["Vendor name", "[BLOCKED]", "never stored"],
+              ["Bank details", "[SHIELDED]", "strip applied"],
+              ["Message text", "[SHIELDED]", "not readable"],
+            ].map(([label, token, status]) => (
+              <div key={label} className="rounded-xl border border-edge/60 bg-obsidian/55 px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-muted">{label}:</span>
+                <span className="rounded-md bg-pii/10 border border-pii/25 px-2 py-1 text-pii">{token}</span>
+                <span className="text-[10px] text-muted/70 ml-auto">{status}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted mt-4 rounded-xl border border-edge/60 bg-obsidian/45 px-4 py-3">
+            Sensitive text is removed on this computer before anything is saved. {privacyMeasured ? (rawPiiBytes === 0 ? "Latest measurement: no private text left this browser." : `${rawPiiBytes} raw private bytes measured before filtering.`) : "Run the demo to measure this protection."}
+          </p>
+        </div>
+      </section>
+      <details open={inspectionOpen} onToggle={(e) => setInspectionOpen(e.currentTarget.open)} className="panel p-4 md:p-5 group">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-4 min-h-11">
+          <span>
+            <span className="block text-[14px] font-semibold">Technical inspection details and verification</span>
+            <span className="block text-[11.5px] text-muted mt-0.5">Open the interactive sandbox, exact upload evidence, collector controls, and privacy scanner.</span>
+          </span>
+          <span className="text-telemetry transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+        </summary>
+        <div className="pt-4">
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-4 items-start">
         {/* guided sandbox zone */}
         <section className="panel p-4 xl:p-5 min-w-0">
@@ -788,6 +907,8 @@ numbers, and identifiers should already be replaced with safe tokens.`;
           </div>
         </aside>
       </div>
+        </div>
+      </details>
 
       {/* external collector ingest */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

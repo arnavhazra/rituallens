@@ -22,8 +22,9 @@ test("navigation shell renders all four product routes", async ({ page }) => {
 
 test("/agent renders collector posture and demo controls", async ({ page }) => {
   await page.goto("/agent");
-  await expect(page.locator("text=Start 12-second demo")).toBeVisible();
-  await expect(page.locator("text=Prove privacy protection")).toBeVisible();
+  await expect(page.locator("text=Run the 12-second demo")).toBeVisible();
+  await expect(page.locator("text=How privacy is checked")).toBeVisible();
+  await page.getByText("Technical inspection details and verification").click();
   await expect(page.locator("text=Download a sample activity file")).toBeVisible();
   await expect(page.locator("text=/private details sent to cloud/i")).toBeVisible();
 });
@@ -32,8 +33,8 @@ test("/pipeline renders comparison and /evals renders gates", async ({ page }) =
   await page.goto("/pipeline");
   await expect(page.locator("text=Stress-test with messier real-world work")).toBeVisible();
   await page.goto("/evals");
-  await expect(page.locator("text=Proof that the workflow map is trustworthy")).toBeVisible({ timeout: 20000 });
-  await expect(page.locator("text=Automatic quality gate")).toBeVisible();
+  await expect(page.locator("text=Check whether privacy and accuracy are good enough")).toBeVisible({ timeout: 20000 });
+  await expect(page.locator("text=Automatic quality gate").first()).toBeVisible();
 });
 
 test("ingest API rejects raw PII with 422 and accepts redacted batches", async ({ request }) => {

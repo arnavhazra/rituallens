@@ -96,6 +96,8 @@ export default function EvalsPage() {
   const [freshSettings, setFreshSettings] = useState<{ datasetId: string; gap: number; threshold: number } | null>(null);
   const [booting, setBooting] = useState(true);
   const [bootError, setBootError] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [checksExplained, setChecksExplained] = useState(false);
 
   const load = useCallback(async () => {
     setBootError(null);
@@ -197,6 +199,21 @@ export default function EvalsPage() {
     },
   ];
 
+  const latestRun = runs[0] ?? null;
+  const hybridValues = latest.map((r) => r.metrics.hybrid_bcubed_f1).filter((v): v is number => typeof v === "number");
+  const naiveValues = latest.map((r) => r.metrics.naive_bcubed_f1).filter((v): v is number => typeof v === "number");
+  const hybridAvg = hybridValues.length ? hybridValues.reduce((a, b) => a + b, 0) / hybridValues.length : 0;
+  const naiveAvg = naiveValues.length ? naiveValues.reduce((a, b) => a + b, 0) / naiveValues.length : 0;
+  const privacyReady = latest.length > 0 && gateCards[0]?.ok;
+  const accuracyReady = latest.length > 0 && Boolean(gateCards[1]?.ok && gateCards[2]?.ok);
+
+  function reviewLatestRun() {
+    setAdvancedOpen(true);
+    window.setTimeout(() => {
+      document.getElementById("advanced-quality-proof")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }
+
   if (booting) {
     return (
       <div className="space-y-3" role="status">
@@ -210,8 +227,8 @@ export default function EvalsPage() {
 
   return (
     <div className="space-y-4">
-      <PageIntro step="Quality" title="Proof that the workflow map is trustworthy">
-        These checks answer two simple questions: does RitualLens reconnect interrupted work correctly, and does any private information leak? The technical scores stay visible for reviewers, but the plain-English meaning is shown with each result.
+      <PageIntro step="Quality" title="Quality">
+        Check whether privacy and accuracy are good enough to trust the workflow.
       </PageIntro>
 
       {bootError && (
@@ -225,7 +242,7 @@ export default function EvalsPage() {
         </div>
       )}
 
-      {!hasRuns && !bootError ? (
+      {!hasRuns && !bootError && (
         <section className="panel px-4 py-3.5 border border-edge" role="status">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
             <div>
@@ -237,25 +254,113 @@ export default function EvalsPage() {
             <span className="badge">NO RUNS</span>
           </div>
         </section>
-      ) : hasRuns && (() => {
-        const ready = latest.length > 0 && gateCards.every((g) => g.ok);
-        return (
-          <section className={`panel px-4 py-3.5 border ${ready ? "border-pass/30" : "border-pii/40"}`} role="status">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
-              <div>
-                <div className={`text-[12px] font-medium ${ready ? "text-pass" : "text-pii"}`}>{ready ? "Release quality looks good" : "Release quality needs attention"}</div>
-                <p className="text-[12px] text-muted mt-1">
-                  {ready
-                    ? "Private detail leakage is zero, and context-aware stitching is clearly better than splitting by time alone."
-                    : "At least one required privacy or accuracy check is not passing. Review the red cards below before trusting a release."}
-                </p>
+      )}
+
+      {hasRuns && (
+        <>
+          <section className="panel px-5 md:px-6 py-5" aria-label="Latest quality run">
+            <div className="flex flex-col xl:flex-row xl:items-center gap-4">
+              <div className="flex items-center gap-4 flex-1">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-telemetry/10 border border-telemetry/30 text-telemetry" aria-hidden="true">✓</span>
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-telemetry">Active workflow{latestRun ? ` · ${latestRun.label}` : ""}</div>
+                  <h2 className="text-[18px] md:text-[20px] font-semibold mt-1">Latest quality run {privacyReady && accuracyReady ? "passed all safety checks" : "needs review"}</h2>
+                </div>
               </div>
-              <span className={`badge ${ready ? "badge-pass" : "badge-pii"}`}>{ready ? "PASSING" : "FAILING"}</span>
+              <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+                <button className="btn" onClick={() => setChecksExplained((cur) => !cur)} aria-expanded={checksExplained}>What these checks mean</button>
+                <button className="btn btn-primary !px-6 !py-3 !text-[14px]" onClick={reviewLatestRun}>Review latest run →</button>
+              </div>
+            </div>
+            {checksExplained && (
+              <div className="mt-4 rounded-xl border border-edge/60 bg-obsidian/50 px-4 py-3 text-[12.5px] text-muted leading-relaxed" role="note">
+                Privacy means sensitive invoice and message text must not leave the computer. Accuracy means interrupted work should stay connected as one task. Advanced scores are available below for reviewers, but you do not need them for the main decision.
+              </div>
+            )}
+          </section>
+
+          <section className="grid grid-cols-1 xl:grid-cols-2 gap-4" aria-label="Plain English quality proof">
+            <div className={`panel p-6 ${privacyReady ? "border-pass/25" : "border-pii/40"}`}>
+              <div className="flex items-start justify-between gap-3 mb-5">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Check 1 of 2</div>
+                  <h2 className="text-[22px] font-semibold mt-1">Privacy check</h2>
+                </div>
+                <span className={`badge ${privacyReady ? "badge-pass" : "badge-pii"}`}>{privacyReady ? "Passed with zero leaks" : "Needs attention"}</span>
+              </div>
+              <blockquote className="rounded-xl border border-edge/60 bg-obsidian/50 px-4 py-4 text-[15px] leading-relaxed">
+                {privacyReady
+                  ? "“No sensitive invoice or message text left this computer in the latest run.”"
+                  : "“At least one private-detail check did not pass, so do not trust this release yet.”"}
+              </blockquote>
+              <div className="space-y-3 mt-5 text-[13px]">
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Private detail leakage</span><span className={`font-mono font-semibold ${privacyReady ? "text-pass" : "text-pii"}`}>{gateCards[0]?.display ?? "not reported"}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Required gate</span><span className="font-mono">must be zero</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Latest run</span><span className="font-mono text-[11px]">{latestRun ? new Date(latestRun.created_at).toLocaleString() : "not reported"}</span></div>
+              </div>
+              <p className="text-[11.5px] text-muted mt-5 flex gap-2"><span className="text-pass" aria-hidden="true">✓</span>Redaction happens on the device before files or summaries are saved.</p>
+            </div>
+
+            <div className={`panel p-6 ${accuracyReady ? "border-pass/25" : "border-pii/40"}`}>
+              <div className="flex items-start justify-between gap-3 mb-5">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Check 2 of 2</div>
+                  <h2 className="text-[22px] font-semibold mt-1">Accuracy check</h2>
+                </div>
+                <span className={`badge ${accuracyReady ? "badge-pass" : "badge-pii"}`}>{accuracyReady ? "High confidence pass" : "Needs attention"}</span>
+              </div>
+              <blockquote className="rounded-xl border border-edge/60 bg-obsidian/50 px-4 py-4 text-[15px] leading-relaxed">
+                {accuracyReady
+                  ? "“Context-aware stitching kept interrupted work together better than time-only.”"
+                  : "“Context-aware stitching is not yet clearly better than time-only, so review the technical results.”"}
+              </blockquote>
+              <div className="space-y-3 mt-5 text-[13px]">
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Context-aware accuracy</span><span className="font-mono font-semibold text-pass">{percentLabel(hybridAvg)}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Time-only accuracy</span><span className="font-mono">{percentLabel(naiveAvg)}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Improvement</span><span className={`font-mono font-semibold ${hybridAvg - naiveAvg >= 0.15 ? "text-pass" : "text-bottleneck"}`}>{Math.round((hybridAvg - naiveAvg) * 100)} points</span></div>
+              </div>
+              <p className="text-[11.5px] text-muted mt-5 flex gap-2"><span className="text-pass" aria-hidden="true">✓</span>Window switches and interruptions are stitched into one coherent work story.</p>
             </div>
           </section>
-        );
-      })()}
 
+          <section className="panel px-5 md:px-6 py-5" aria-label="Recent stability">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <span className="text-telemetry" aria-hidden="true">▦</span>
+                <h2 className="text-[16px] font-semibold">Recent stability streak</h2>
+                <span className="text-[12px] text-muted">Latest saved runs, newest first</span>
+              </div>
+              <span className={`badge ${privacyReady && accuracyReady ? "badge-pass" : "badge-warn"}`}>{privacyReady && accuracyReady ? "verified on-device" : "review required"}</span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+              {runs.slice(0, 7).map((run, index) => {
+                const pass = (run.metrics.pii_leakage_rate ?? 1) === 0 && (run.metrics.hybrid_bcubed_f1 ?? 0) >= 0.8;
+                return (
+                  <div key={run.id} className="rounded-xl border border-edge/60 bg-obsidian/50 p-3">
+                    <div className="flex items-center justify-between gap-2 text-[11px]"><span className="text-muted">{index === 0 ? "Today" : `Run ${index + 1}`}</span><span className={pass ? "text-pass" : "text-pii"}>{pass ? "Pass" : "Fail"}</span></div>
+                    <div className="progress-track mt-3"><div className={`progress-fill ${pass ? "" : "!bg-pii"}`} style={{ width: pass ? "100%" : "38%" }} /></div>
+                    <div className="font-mono text-[9.5px] text-muted mt-2">leaks {leakageLabel(run.metrics.pii_leakage_rate ?? 1)} · accuracy {percentLabel(run.metrics.hybrid_bcubed_f1 ?? 0)}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="panel px-5 py-4" role="note">
+            <p className="text-[12.5px] text-muted"><span className="font-semibold text-ink">Automatic safety guarantee:</span> if any check ever fails, RitualLens should not be trusted for release until the failing privacy or accuracy result is fixed.</p>
+          </section>
+        </>
+      )}
+
+      <details id="advanced-quality-proof" open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)} className="panel p-4 md:p-5 group scroll-mt-24">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-4 min-h-11">
+          <span>
+            <span className="block text-[14px] font-semibold">Show advanced metrics</span>
+            <span className="block text-[11.5px] text-muted mt-0.5">Automatic quality gate, detailed scores, history, benchmark controls, and run comparison.</span>
+          </span>
+          <span className="text-telemetry transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+        </summary>
+        <div className="pt-4 space-y-4">
       {/* KPI scorecard */}
       {hasRuns && (
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
@@ -475,6 +580,8 @@ export default function EvalsPage() {
           </div>
         )}
       </div>
+        </div>
+      </details>
     </div>
   );
 }

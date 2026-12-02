@@ -21,9 +21,11 @@ test("replay leaks zero raw PII bytes outbound", async ({ page }) => {
   });
 
   await page.goto("/agent");
-  await page.getByText("Start 12-second demo").click();
+  await page.getByText("Run the 12-second demo").click();
   // let the full replay run (12s) plus staging flush
   await page.waitForTimeout(14_000);
+  await expect(page.locator("text=Demo complete").first()).toBeVisible({ timeout: 5000 });
+  await page.getByText("Technical inspection details and verification").click();
   await expect(page.locator("text=/[1-9]\\d* actions ready/")).toBeVisible({ timeout: 5000 });
   expect(offenders).toEqual([]);
 });

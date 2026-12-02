@@ -172,11 +172,123 @@ export default function PipelinePage() {
 
   const settingsStale = Boolean(result && resultSettings && (resultSettings.datasetId !== datasetId || resultSettings.gap !== gap || resultSettings.threshold !== threshold));
 
+  function useContextAwareStitching() {
+    if (!result && datasetId && !busy) void rerun();
+    window.setTimeout(() => {
+      document.getElementById("hybrid-sessionizer-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 120);
+  }
+
   return (
     <div className="space-y-4">
-      <PageIntro step="Stitching" title="See how interrupted work is put back together">
-        People switch apps all day. This page compares a simple time-only guess with RitualLens’ context-aware stitching, so you can see why related work stays connected even when Slack or email interrupts it.
+      <PageIntro step="Module / Workflow stitching" title="Stitching">
+        Compare two ways of connecting interrupted work, using a simple real-world invoice example.
       </PageIntro>
+
+      <section className="panel px-5 md:px-6 py-3" aria-label="Test scenario">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-telemetry/10 border border-telemetry/30 text-telemetry" aria-hidden="true">▣</span>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Test scenario</div>
+              <p className="text-[13px] md:text-[14px] leading-relaxed mt-0.5">
+                <span className="text-telemetry font-medium">Maya</span> begins processing an urgent invoice at 2:15 PM, steps away for a 30-minute team meeting at 2:30 PM, then returns at 3:00 PM to finish and approve it.
+              </p>
+            </div>
+          </div>
+          <div className="ml-auto flex items-center gap-4 font-mono text-[11px] text-muted">
+            <span>Total span: 60 mins</span>
+            <span>True work: 30 mins</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-1 xl:grid-cols-2 gap-4" aria-label="Simple stitching comparison">
+        <div className="panel p-4 md:p-5">
+          <div className="flex items-center gap-3 mb-1">
+            <h2 className="text-[21px] font-semibold">Time-only</h2>
+            <span className="badge">Timer threshold</span>
+          </div>
+          <p className="text-[12.5px] text-muted">Relies only on clock gaps to decide when tasks end.</p>
+          <div className="mt-4 space-y-3">
+            <div className="rounded-xl border border-edge/60 bg-obsidian/55 px-4 py-2.5 flex items-center gap-4">
+              <span className="font-mono text-[11px] text-muted w-14">2:15 PM</span>
+              <span className="text-[13px] font-medium flex-1">Open vendor portal & verify PO line items</span>
+              <span className="font-mono text-[10px] text-muted">15m</span>
+            </div>
+            <div className="text-center">
+              <div className="text-[11.5px] text-muted">2:30 PM – 3:00 PM • 30-min team meeting</div>
+              <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-pii/30 bg-pii/10 px-3 py-1.5 text-[11px] text-pii">Gap exceeded 20m limit → task split</div>
+            </div>
+            <div className="rounded-xl border border-edge/60 bg-obsidian/55 px-4 py-2.5 flex items-center gap-4">
+              <span className="font-mono text-[11px] text-muted w-14">3:00 PM</span>
+              <span className="text-[13px] font-medium flex-1">Match receipt & submit invoice approval</span>
+              <span className="font-mono text-[10px] text-muted">15m</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 mt-4">
+            <div className="rounded-xl border border-edge/60 bg-obsidian/55 p-4">
+              <div className="flex items-center justify-between gap-2"><span className="font-medium text-[13px]">Fragment 1</span><span className="badge badge-warn !text-[9px]">Incomplete</span></div>
+              <div className="text-[11px] text-muted mt-1.5">15 mins isolated work</div>
+            </div>
+            <div className="rounded-xl border border-edge/60 bg-obsidian/55 p-4">
+              <div className="flex items-center justify-between gap-2"><span className="font-medium text-[13px]">Fragment 2</span><span className="badge badge-warn !text-[9px]">Incomplete</span></div>
+              <div className="text-[11px] text-muted mt-1.5">15 mins isolated approval</div>
+            </div>
+          </div>
+          <p className="text-[12px] text-bottleneck mt-3"><span className="font-semibold">Result:</span> incorrectly logged as 2 unrelated tasks. Misplaces 30 minutes of context.</p>
+        </div>
+
+        <div className="panel p-4 md:p-5 border-telemetry/45 shadow-[0_0_28px_rgba(66,214,202,0.08)]">
+          <div className="flex items-center gap-3 mb-1">
+            <h2 className="text-[21px] font-semibold">Context-aware</h2>
+            <span className="badge badge-cyan">Recommended</span>
+          </div>
+          <p className="text-[12.5px] text-muted">Recognizes the same task across interruptions and app switches.</p>
+          <div className="mt-4 space-y-3">
+            <div className="rounded-xl border border-telemetry/20 bg-telemetry/[0.045] px-4 py-2.5 flex items-center gap-4">
+              <span className="font-mono text-[11px] text-telemetry w-14">2:15 PM</span>
+              <span className="text-[13px] font-medium flex-1">Open vendor portal & verify PO line items</span>
+              <span className="font-mono text-[10px] text-muted">15m</span>
+            </div>
+            <div className="pl-4 border-l-2 border-telemetry/60 ml-6 py-1">
+              <div className="text-[11.5px] text-muted">2:30 PM – 3:00 PM • 30-min team meeting</div>
+              <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-telemetry/30 bg-telemetry/10 px-3 py-1.5 text-[11px] text-telemetry">Recognized the same invoice and vendor tab → connected across break</div>
+            </div>
+            <div className="rounded-xl border border-telemetry/20 bg-telemetry/[0.045] px-4 py-2.5 flex items-center gap-4">
+              <span className="font-mono text-[11px] text-telemetry w-14">3:00 PM</span>
+              <span className="text-[13px] font-medium flex-1">Match receipt & submit invoice approval</span>
+              <span className="font-mono text-[10px] text-muted">15m</span>
+            </div>
+          </div>
+          <div className="rounded-xl border border-pass/30 bg-pass/[0.06] p-3.5 mt-4 flex items-center justify-between gap-3">
+            <div>
+              <div className="font-semibold text-[14px]">Complete invoice cycle</div>
+              <div className="text-[11px] text-muted mt-1">Vendor invoice example · 30m total active work</div>
+            </div>
+            <span className="badge badge-pass">Complete</span>
+          </div>
+          <p className="text-[12px] text-pass mt-3"><span className="font-semibold">Result:</span> 1 continuous workflow. Accurate cycle time and clear audit trail.</p>
+        </div>
+      </section>
+
+      <section className="panel px-5 md:px-6 py-4 border-telemetry/20" aria-label="Stitching verdict">
+        <div className="flex flex-col xl:flex-row xl:items-center gap-5">
+          <div className="flex gap-4 flex-1">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-telemetry/10 border border-telemetry/30 text-telemetry" aria-hidden="true">✓</span>
+            <div>
+              <h2 className="text-[18px] md:text-[20px] font-semibold">Verdict: context-aware keeps the whole invoice story together.</h2>
+              <p className="text-[12.5px] text-muted leading-relaxed mt-1.5">
+                When work gets paused by calls or breaks, context-aware stitching looks at the application window and document name so your team does not end up with fragmented reports.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+            <button className="btn" onClick={() => document.getElementById("detailed-comparison")?.scrollIntoView({ behavior: "smooth" })}>See the detailed comparison</button>
+            <button className="btn btn-primary !px-6 !py-3 !text-[14px]" onClick={useContextAwareStitching}>Use context-aware stitching →</button>
+          </div>
+        </div>
+      </section>
 
       {bootstrapError && (
         <div className="panel border-pii/40 px-4 py-3" role="alert">
@@ -217,7 +329,7 @@ export default function PipelinePage() {
               ))}
             </select>
           </div>
-          <button className="btn btn-primary min-h-11" onClick={rerun} disabled={busy || !datasetId}>
+          <button className="btn min-h-11" onClick={rerun} disabled={busy || !datasetId}>
             {busy ? "comparing…" : settingsStale ? "Apply new grouping" : result ? "Compare methods again" : "Compare methods"}
           </button>
           {result && (
@@ -315,7 +427,7 @@ export default function PipelinePage() {
 
       {/* side-by-side swimlanes */}
       {result?.naive && result?.hybrid && (
-        <section className="space-y-3" aria-label="Timeline comparison">
+        <section id="detailed-comparison" className="space-y-3 scroll-mt-24" aria-label="Timeline comparison">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <h2 className="text-[12px] font-mono uppercase tracking-[0.14em] text-muted">timeline comparison</h2>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-mono text-muted/80">

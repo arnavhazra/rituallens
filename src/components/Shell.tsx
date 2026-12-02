@@ -32,35 +32,35 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-telemetry focus:px-3 focus:py-2 focus:text-obsidian focus:font-semibold">
           Skip to content
         </a>
-        <header className="border-b border-edge bg-surface/80 backdrop-blur sticky top-0 z-40">
-          <div className="max-w-[1500px] mx-auto px-3 md:px-5 min-h-14 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Link href="/rituals" className="flex items-center gap-2.5 mr-2">
-              <div className="w-6 h-6 rounded-md bg-telemetry/20 border border-telemetry/50 flex items-center justify-center">
-                <div className="w-2 h-2 rounded-full bg-telemetry" />
+        <header className="border-b border-edge/80 bg-obsidian/92 backdrop-blur sticky top-0 z-40">
+          <div className="max-w-[1500px] mx-auto px-3 md:px-6 min-h-[68px] py-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <Link href="/rituals" className="flex items-center gap-2.5 justify-self-start">
+              <div className="w-7 h-7 rounded-lg bg-telemetry/15 border border-telemetry/45 flex items-center justify-center shadow-[0_0_20px_rgba(66,214,202,0.12)]">
+                <div className="w-2.5 h-2.5 rounded-full bg-telemetry" />
               </div>
-              <span className="font-semibold tracking-tight text-[15px]">RitualLens</span>
+              <span className="font-semibold tracking-tight text-[16px]">RitualLens</span>
             </Link>
-            <nav className="hidden md:flex md:order-none md:w-auto min-w-0 items-center gap-1 overflow-x-auto scrollthin" aria-label="Primary navigation">
+            <nav className="hidden md:flex min-w-0 items-center justify-center gap-1 rounded-full border border-edge/70 bg-surface/50 p-1" aria-label="Primary navigation">
               {NAV.map((n) => (
                 <Link
                   key={n.href}
                   href={n.href}
                   aria-current={pathname.startsWith(n.href) ? "page" : undefined}
-                  className={`px-2 md:px-3 py-1.5 rounded-md text-[12px] md:text-[13px] whitespace-nowrap transition-colors ${
+                  className={`px-4 py-2 rounded-full text-[13px] whitespace-nowrap transition-colors ${
                     pathname.startsWith(n.href)
-                      ? "bg-white/8 text-ink font-medium"
-                      : "text-muted hover:text-ink"
+                      ? "bg-telemetry text-obsidian font-semibold shadow-[0_6px_20px_rgba(66,214,202,0.18)]"
+                      : "text-muted hover:text-ink hover:bg-white/[0.04]"
                   }`}
                 >
                   {n.label}
                 </Link>
               ))}
             </nav>
-            <div className="ml-auto flex items-center gap-2.5">
-              <span className="hidden sm:inline-flex"><span className="badge badge-cyan"><span className="livedot" />Demo data</span></span>
-              <span className="inline-flex"><span className="badge badge-pass !text-[10px] md:!text-[11px]">Privacy on</span></span>
-              <button className="btn !py-1.5 !text-xs" onClick={() => setSettingsOpen(true)}><span className="sm:hidden">AI key</span><span className="hidden sm:inline">Use my AI key</span></button>
-              <button className="btn !py-1.5 !text-xs" onClick={() => setArchOpen(true)}><span className="sm:hidden">Help</span><span className="hidden sm:inline">How it works</span></button>
+            <div className="justify-self-end flex items-center gap-2.5">
+              <span className="hidden lg:inline-flex"><span className="badge badge-cyan"><span className="livedot" />Demo data</span></span>
+              <span className="hidden sm:inline-flex"><span className="badge badge-pass !text-[10px] md:!text-[11px]">Privacy on</span></span>
+              <button className="btn !min-h-9 !py-1.5 !text-xs" onClick={() => setSettingsOpen(true)}><span className="sm:hidden">AI key</span><span className="hidden sm:inline">Use my AI key</span></button>
+              <button className="btn !min-h-9 !py-1.5 !text-xs" onClick={() => setArchOpen(true)}><span className="sm:hidden">Help</span><span className="hidden sm:inline">How it works</span></button>
             </div>
           </div>
         </header>
