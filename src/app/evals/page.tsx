@@ -334,12 +334,15 @@ export default function EvalsPage() {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
               {runs.slice(0, 7).map((run, index) => {
-                const pass = (run.metrics.pii_leakage_rate ?? 1) === 0 && (run.metrics.hybrid_bcubed_f1 ?? 0) >= 0.8;
+                const hybrid = run.metrics.hybrid_bcubed_f1 ?? 0;
+                const naive = run.metrics.naive_bcubed_f1 ?? 1;
+                const improvement = hybrid - naive;
+                const pass = (run.metrics.pii_leakage_rate ?? 1) === 0 && hybrid >= 0.8 && hybrid > naive + 0.15;
                 return (
                   <div key={run.id} className="rounded-xl border border-edge/60 bg-obsidian/50 p-3">
                     <div className="flex items-center justify-between gap-2 text-[11px]"><span className="text-muted">{index === 0 ? "Today" : `Run ${index + 1}`}</span><span className={pass ? "text-pass" : "text-pii"}>{pass ? "Pass" : "Fail"}</span></div>
                     <div className="progress-track mt-3"><div className={`progress-fill ${pass ? "" : "!bg-pii"}`} style={{ width: pass ? "100%" : "38%" }} /></div>
-                    <div className="font-mono text-[9.5px] text-muted mt-2">leaks {leakageLabel(run.metrics.pii_leakage_rate ?? 1)} · accuracy {percentLabel(run.metrics.hybrid_bcubed_f1 ?? 0)}</div>
+                    <div className="font-mono text-[9.5px] text-muted mt-2">leaks {leakageLabel(run.metrics.pii_leakage_rate ?? 1)} · accuracy {percentLabel(hybrid)} · improvement {Math.round(improvement * 100)} pts</div>
                   </div>
                 );
               })}
