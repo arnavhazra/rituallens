@@ -103,6 +103,7 @@ export default function AgentPage() {
   const [dragState, setDragState] = useState<null | { rows: number; errors: string[]; result: { ok: boolean; text: string } | null }>(null);
   const [uploading, setUploading] = useState(false);
   const [inspectionOpen, setInspectionOpen] = useState(false);
+  const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [displayMediaSupported, setDisplayMediaSupported] = useState<boolean | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -162,6 +163,7 @@ export default function AgentPage() {
         canonical_action: action,
       };
       setEvents((cur) => [...cur, ev]);
+      setHasUnsavedWork(true);
       setPipeline((cur) => [
         {
           raw: hint,
@@ -193,6 +195,7 @@ export default function AgentPage() {
     setEvents([]);
     setPipeline([]);
     setCommitState(null);
+    setHasUnsavedWork(false);
     setReplayDone(false);
     setReplayStarted(true);
     setReplayIdx(-1);
@@ -318,7 +321,8 @@ export default function AgentPage() {
     setNerStatus(res.ok ? "on" : "unavailable");
   }
 
-  async function commit() {
+  async function commit(): Promise<boolean> {
+    if (committing) return false;
     setCommitting(true);
     setCommitState(null);
     try {
@@ -338,11 +342,25 @@ export default function AgentPage() {
       if (json.matched_rituals?.length) {
         sessionStorage.setItem("rituallens:matched", json.matched_rituals[0]);
       }
+      setHasUnsavedWork(false);
+      return true;
     } catch (e) {
       setCommitState({ ok: false, text: String(e) });
+      return false;
     } finally {
       setCommitting(false);
     }
+  }
+
+  async function reviewWorkflowMap() {
+    if (events.length > 0 && hasUnsavedWork) {
+      const saved = await commit();
+      if (!saved) {
+        setInspectionOpen(true);
+        return;
+      }
+    }
+    router.push("/rituals");
   }
 
   // ---- optional real tab capture --------------------------------------------
@@ -586,7 +604,7 @@ numbers, and identifiers should already be replaced with safe tokens.`;
           <button className="btn" onClick={() => { setInspectionOpen(true); injectPiiTest(); }}>How privacy is checked</button>
           <div className="ml-auto flex items-center gap-3">
             <span className="text-[12px] text-muted">Finished inspection?</span>
-            <button className="btn" onClick={() => router.push("/rituals")}>Then review the workflow map →</button>
+            <button className="btn" onClick={() => void reviewWorkflowMap()} disabled={committing}>{committing ? "Saving demo…" : "Then review the workflow map →"}</button>
           </div>
         </div>
       </section>
