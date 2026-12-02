@@ -200,12 +200,12 @@ export default function EvalsPage() {
   ];
 
   const latestRun = runs[0] ?? null;
-  const hybridValues = latest.map((r) => r.metrics.hybrid_bcubed_f1).filter((v): v is number => typeof v === "number");
-  const naiveValues = latest.map((r) => r.metrics.naive_bcubed_f1).filter((v): v is number => typeof v === "number");
-  const hybridAvg = hybridValues.length ? hybridValues.reduce((a, b) => a + b, 0) / hybridValues.length : 0;
-  const naiveAvg = naiveValues.length ? naiveValues.reduce((a, b) => a + b, 0) / naiveValues.length : 0;
-  const privacyReady = latest.length > 0 && gateCards[0]?.ok;
-  const accuracyReady = latest.length > 0 && Boolean(gateCards[1]?.ok && gateCards[2]?.ok);
+  const latestRunLeakage = latestRun?.metrics.pii_leakage_rate ?? 1;
+  const latestRunHybrid = latestRun?.metrics.hybrid_bcubed_f1 ?? 0;
+  const latestRunNaive = latestRun?.metrics.naive_bcubed_f1 ?? 1;
+  const latestRunImprovement = latestRunHybrid - latestRunNaive;
+  const privacyReady = latestRun !== null && latestRunLeakage === 0;
+  const accuracyReady = latestRun !== null && latestRunHybrid >= 0.8 && latestRunHybrid > latestRunNaive + 0.15;
 
   function reviewLatestRun() {
     setAdvancedOpen(true);
@@ -294,7 +294,7 @@ export default function EvalsPage() {
                   : "“At least one private-detail check did not pass, so do not trust this release yet.”"}
               </blockquote>
               <div className="space-y-3 mt-5 text-[13px]">
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Private detail leakage</span><span className={`font-mono font-semibold ${privacyReady ? "text-pass" : "text-pii"}`}>{gateCards[0]?.display ?? "not reported"}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Private detail leakage</span><span className={`font-mono font-semibold ${privacyReady ? "text-pass" : "text-pii"}`}>{latestRun ? leakageLabel(latestRunLeakage) : "not reported"}</span></div>
                 <div className="flex items-center justify-between gap-4"><span className="text-muted">Required gate</span><span className="font-mono">must be zero</span></div>
                 <div className="flex items-center justify-between gap-4"><span className="text-muted">Latest run</span><span className="font-mono text-[11px]">{latestRun ? new Date(latestRun.created_at).toLocaleString() : "not reported"}</span></div>
               </div>
@@ -315,9 +315,9 @@ export default function EvalsPage() {
                   : "“Context-aware stitching is not yet clearly better than time-only, so review the technical results.”"}
               </blockquote>
               <div className="space-y-3 mt-5 text-[13px]">
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Context-aware accuracy</span><span className="font-mono font-semibold text-pass">{percentLabel(hybridAvg)}</span></div>
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Time-only accuracy</span><span className="font-mono">{percentLabel(naiveAvg)}</span></div>
-                <div className="flex items-center justify-between gap-4"><span className="text-muted">Improvement</span><span className={`font-mono font-semibold ${hybridAvg - naiveAvg >= 0.15 ? "text-pass" : "text-bottleneck"}`}>{Math.round((hybridAvg - naiveAvg) * 100)} points</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Context-aware accuracy</span><span className={`font-mono font-semibold ${latestRunHybrid >= 0.8 ? "text-pass" : "text-pii"}`}>{percentLabel(latestRunHybrid)}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Time-only accuracy</span><span className="font-mono">{percentLabel(latestRunNaive)}</span></div>
+                <div className="flex items-center justify-between gap-4"><span className="text-muted">Improvement</span><span className={`font-mono font-semibold ${latestRunHybrid > latestRunNaive + 0.15 ? "text-pass" : "text-bottleneck"}`}>{Math.round(latestRunImprovement * 100)} points</span></div>
               </div>
               <p className="text-[11.5px] text-muted mt-5 flex gap-2"><span className="text-pass" aria-hidden="true">✓</span>Window switches and interruptions are stitched into one coherent work story.</p>
             </div>
