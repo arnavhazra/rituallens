@@ -20,32 +20,38 @@ export interface SessionWithEvents {
 }
 
 const ACTION_LABELS: Record<string, string> = {
-  queue_open: "Open invoice queue",
+  queue_open: "Open invoice approval queue",
   invoice_open: "Open vendor bill",
-  review_lines: "3-way match review",
+  review_lines: "Check invoice against order and receipt",
   copy_total: "Copy invoice total",
-  fx_paste: "Paste into FX grid",
-  fx_calculate: "Calculate FX variance",
-  fx_copyback: "Copy adjusted amount",
+  fx_paste: "Paste into currency conversion sheet",
+  fx_calculate: "Calculate currency difference",
+  fx_copyback: "Copy adjusted amount back",
   approve: "Approve bill",
   onboarding_started: "Start vendor onboarding",
-  kyc_entry: "Re-enter KYC details",
-  sanctions_review: "Sanctions screening",
-  bankdetail_verify: "Bank detail verification",
-  docusign_send: "Send MSA envelope",
+  kyc_entry: "Re-enter identity and bank details",
+  sanctions_review: "Check vendor against restricted-party lists",
+  bankdetail_verify: "Verify bank details",
+  docusign_send: "Send contract for signature",
   complete: "Activate vendor",
   dispute_created: "Open chargeback dispute",
-  evidence_gather: "Gather evidence",
-  escalation_log: "Log escalation",
-  escalation_pingpong: "Tier-2 re-brief",
+  evidence_gather: "Gather chargeback evidence",
+  escalation_log: "Log support escalation",
+  escalation_pingpong: "Brief the next support tier",
   submit: "Submit evidence",
   slack_interruption: "Slack interruption",
   slack_reply: "Slack reply",
   email_read: "Read vendor email",
+  export: "Export payment batch",
+  close: "Close task",
+  unknown: "Unclassified step",
 };
 
 export function actionLabel(action: string): string {
-  return ACTION_LABELS[action] ?? action.replace(/_/g, " ");
+  const known = ACTION_LABELS[action];
+  if (known) return known;
+  const words = action.replace(/_/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Unclassified step";
 }
 
 function median(xs: number[]): number {

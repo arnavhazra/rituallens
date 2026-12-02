@@ -31,9 +31,9 @@ const NODE_WIDTH = 212;
 const NODE_HEIGHT = 92;
 
 const LANES: { id: Lane; label: string; y: number; color: string }[] = [
-  { id: "erp", label: "ERP / systems of record", y: 0, color: "#06B6D4" },
+  { id: "erp", label: "Business systems", y: 0, color: "#06B6D4" },
   { id: "spreadsheet", label: "Spreadsheet workaround", y: 190, color: "#F59E0B" },
-  { id: "comms", label: "Comms / ticketing", y: 380, color: "#A1A1AA" },
+  { id: "comms", label: "Messages and tickets", y: 380, color: "#A1A1AA" },
 ];
 
 function laneFor(action: string, apps: string[]): Lane {
@@ -183,7 +183,7 @@ export function DfgView({
       animated: e.kind === "golden",
       label: `${Math.round(e.pct * 100)}% · ${fmtMs(e.medianTransitionMs)}`,
       type: "smoothstep",
-      style: { stroke: EDGE_COLORS[e.kind], strokeWidth: Math.max(1.4, e.pct * 4.2), strokeOpacity: 0.92 },
+      style: { stroke: EDGE_COLORS[e.kind], strokeWidth: Math.max(1.4, e.pct * 4.2), strokeOpacity: 0.92, strokeDasharray: e.kind === "golden" ? undefined : e.kind === "exception" ? "7 4" : "3 4" },
       labelStyle: { fill: "#d4d4d8", fontSize: 10, fontFamily: "JetBrains Mono" },
       labelBgStyle: { fill: "#111113", fillOpacity: 0.94 },
       labelBgPadding: [4, 3] as [number, number],
@@ -209,6 +209,9 @@ export function DfgView({
 
   return (
     <div className="w-full rounded-xl border border-edge/70 bg-obsidian/70 overflow-hidden" style={{ height: graphHeight }}>
+      <div className="sr-only">
+        Workflow map with steps: {payload.nodes.map((n) => `${n.label} in ${n.apps.join(" and ") || "unknown app"}`).join("; ")}.
+      </div>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -265,19 +268,21 @@ interface RitualNodeData {
 function RitualNode({ data }: { data: RitualNodeData }) {
   const laneColor = LANES.find((l) => l.id === data.lane)?.color ?? "#06B6D4";
   return (
-    <div
-      className={`panel w-[212px] h-[92px] px-3.5 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.28)] cursor-pointer transition-transform hover:-translate-y-0.5 ${
+    <button
+      type="button"
+      aria-label={`Inspect ${data.label}`}
+      className={`panel w-[212px] h-[92px] px-3.5 py-3 text-left shadow-[0_10px_28px_rgba(0,0,0,0.28)] cursor-pointer transition-transform hover:-translate-y-0.5 ${
         data.highlight ? "!border-telemetry shadow-[0_0_22px_rgba(6,182,212,0.35)]" : ""
       }`}
       style={{ borderLeft: `3px solid ${laneColor}` }}
     >
       <div className="text-[14px] font-medium leading-tight tracking-[-0.01em]">{data.label}</div>
       <div className="flex items-center gap-2 mt-2.5">
-        <span className="badge !text-[9.5px] !py-0">×{data.frequency}</span>
-        <span className="font-mono text-[11px] text-muted">{fmtMs(data.dwell)} dwell</span>
+        <span className="badge !text-[9.5px] !py-0">seen {data.frequency}×</span>
+        <span className="font-mono text-[11px] text-muted">{fmtMs(data.dwell)} typical</span>
       </div>
       <div className="text-[10px] text-muted/75 mt-1.5 font-mono truncate">{data.apps.join(" · ")}</div>
-    </div>
+    </button>
   );
 }
 

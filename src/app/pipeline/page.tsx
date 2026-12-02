@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { PageIntro } from "@/components/PageIntro";
+import { actionLabel } from "@/engine/clustering";
 
 interface Dataset {
   id: string;
@@ -33,8 +35,8 @@ interface SessionizeResponse {
 }
 
 const KIND_COLORS: Record<string, string> = {
-  trigger: "#10B981",
-  terminal: "#06B6D4",
+  trigger: "#06B6D4",
+  terminal: "#10B981",
   interruption: "#A1A1AA",
   step: "#F59E0B",
 };
@@ -54,23 +56,37 @@ export default function PipelinePage() {
   const [gap, setGap] = useState(180);
   const [threshold, setThreshold] = useState(0.74);
   const [result, setResult] = useState<SessionizeResponse | null>(null);
+  const [resultSettings, setResultSettings] = useState<{ datasetId: string; gap: number; threshold: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [booting, setBooting] = useState(true);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [sqlOpen, setSqlOpen] = useState<"naive" | "hybrid" | null>(null);
   const [chaos, setChaos] = useState({ interleaving: 0.3, pii: "medium", noise: "low" });
   const [chaosBusy, setChaosBusy] = useState(false);
-  const [chaosResult, setChaosResult] = useState<string | null>(null);
+  const [chaosResult, setChaosResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [expandedTrace, setExpandedTrace] = useState<string | null>(null);
+  const [showAllTraces, setShowAllTraces] = useState(false);
   const [tourHighlight, setTourHighlight] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/bootstrap", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j) => {
-        setDatasets(j.datasets ?? []);
-        if (j.datasets?.length) setDatasetId((cur) => cur || j.datasets[0].id);
-      })
-      .catch(() => {});
+  const loadBootstrap = useCallback(async () => {
+    setBootstrapError(null);
+    try {
+      const res = await fetch("/api/bootstrap", { cache: "no-store" });
+      const json = (await res.json().catch(() => ({}))) as { datasets?: Dataset[]; error?: string };
+      if (!res.ok) throw new Error(json.error ?? `The example data list could not be loaded (status ${res.status}).`);
+      setDatasets(json.datasets ?? []);
+      if (json.datasets?.length) setDatasetId((cur) => cur || json.datasets![0].id);
+    } catch (e) {
+      setBootstrapError(e instanceof Error ? e.message : "The example data list could not be loaded.");
+    } finally {
+      setBooting(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadBootstrap();
+  }, [loadBootstrap]);
 
   useEffect(() => {
     if (sessionStorage.getItem("rituallens:tour:pipeline") !== "1") return;
@@ -95,13 +111,22 @@ export default function PipelinePage() {
   async function rerun() {
     if (!datasetId) return;
     setBusy(true);
+    setRunError(null);
     try {
       const res = await fetch("/api/sessionize", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ dataset_id: datasetId, method: "both", inactivity_gap_seconds: gap, stitch_threshold: threshold }),
       });
-      setResult(await res.json());
+      const json = (await res.json().catch(() => ({}))) as SessionizeResponse;
+      if (!res.ok || json.error) {
+        setRunError(json.error ?? "The comparison could not be completed.");
+      } else {
+        setResult(json);
+        setResultSettings({ datasetId, gap, threshold });
+      }
+    } catch (e) {
+      setRunError(e instanceof Error ? e.message : "The comparison could not be completed.");
     } finally {
       setBusy(false);
     }
@@ -125,89 +150,160 @@ export default function PipelinePage() {
           noise_level: chaos.noise,
         }),
       });
-      const json = await res.json();
-      if (res.ok) {
-        setChaosResult(
-          `dataset "${json.name}" — ${json.event_count} events · naive F1 ${json.comparison.naive_f1.toFixed(3)} vs hybrid ${json.comparison.hybrid_f1.toFixed(3)} (margin +${json.comparison.margin.toFixed(3)})`
-        );
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && !json.error) {
+        const hybridAccuracy = typeof json.comparison?.hybrid_f1 === "number" ? `${(json.comparison.hybrid_f1 * 100).toFixed(0)}%` : "not reported";
+        const naiveAccuracy = typeof json.comparison?.naive_f1 === "number" ? `${(json.comparison.naive_f1 * 100).toFixed(0)}%` : "not reported";
+        setChaosResult({
+          ok: true,
+          message: `created “${json.name}” with ${json.event_count} desktop actions · context-aware accuracy ${hybridAccuracy} vs time-only ${naiveAccuracy}`,
+        });
         setDatasets((cur) => [...cur, { id: json.dataset_id, name: json.name, kind: "generated" }]);
         setDatasetId(json.dataset_id);
       } else {
-        setChaosResult(`error: ${json.error}`);
+        setChaosResult({ ok: false, message: json.error ?? "The stress-test data could not be created." });
       }
+    } catch (e) {
+      setChaosResult({ ok: false, message: e instanceof Error ? e.message : "The stress-test data could not be created." });
     } finally {
       setChaosBusy(false);
     }
   }
 
+  const settingsStale = Boolean(result && resultSettings && (resultSettings.datasetId !== datasetId || resultSettings.gap !== gap || resultSettings.threshold !== threshold));
+
   return (
     <div className="space-y-4">
-      {/* controls */}
-      <div className="panel p-4 flex flex-wrap items-end gap-4">
-        <div>
-          <label className="text-[10px] font-mono text-muted uppercase block mb-1">dataset</label>
-          <select
-            value={datasetId}
-            onChange={(e) => setDatasetId(e.target.value)}
-            className="bg-obsidian border border-edge rounded-md px-2.5 py-1.5 text-[12px] outline-none focus:border-telemetry max-w-[280px]"
-          >
-            {datasets.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} {d.kind === "generated" ? "(chaos)" : ""}
-              </option>
-            ))}
-          </select>
+      <PageIntro step="Stitching" title="See how interrupted work is put back together">
+        People switch apps all day. This page compares a simple time-only guess with RitualLens’ context-aware stitching, so you can see why related work stays connected even when Slack or email interrupts it.
+      </PageIntro>
+
+      {bootstrapError && (
+        <div className="panel border-pii/40 px-4 py-3" role="alert">
+          <div className="text-[13px] font-medium text-pii">The example data list did not load</div>
+          <p className="text-[12px] text-muted mt-1">The comparison cannot start until the examples are available. Nothing was changed.</p>
+          <p className="text-[10.5px] font-mono text-muted/70 mt-2">{bootstrapError}</p>
+          <button className="btn btn-primary mt-3 min-h-11" onClick={() => { setBooting(true); void loadBootstrap(); }}>
+            Try loading examples again
+          </button>
         </div>
-        <div>
-          <label className="text-[10px] font-mono text-muted uppercase block mb-1">inactivity gap — {gap}s</label>
-          <input type="range" min={30} max={600} step={10} value={gap} onChange={(e) => setGap(Number(e.target.value))} className="w-36 accent-cyan-500" />
+      )}
+      {booting && !bootstrapError && (
+        <div className="panel px-4 py-3 text-[12px] text-muted" role="status">Loading example data…</div>
+      )}
+      {!booting && !bootstrapError && datasets.length === 0 && (
+        <div className="panel px-4 py-3" role="status">
+          <div className="text-[13px] font-medium text-muted">No example data is available yet</div>
+          <p className="text-[12px] text-muted mt-1">Create stress-test data below or add example data before running the comparison.</p>
         </div>
-        <div>
-          <label className="text-[10px] font-mono text-muted uppercase block mb-1">stitch threshold — {threshold.toFixed(2)}</label>
-          <input type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="w-36 accent-cyan-500" />
+      )}
+      {/* controls — the comparison runs automatically; tuning is progressive disclosure */}
+      <div className="panel p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0">
+            <label htmlFor="pipeline-dataset-select" className="text-[10px] font-mono text-muted uppercase block mb-1">Example data</label>
+            <select
+              id="pipeline-dataset-select"
+              value={datasetId}
+              onChange={(e) => setDatasetId(e.target.value)}
+              disabled={booting || datasets.length === 0}
+              className="bg-obsidian border border-edge rounded-md px-2.5 py-1.5 min-h-11 text-[12px] outline-none focus:border-telemetry max-w-[280px]"
+            >
+              {datasets.length === 0 && <option value="">No examples available</option>}
+              {datasets.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} {d.kind === "generated" ? "(stress test)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button className="btn btn-primary min-h-11" onClick={rerun} disabled={busy || !datasetId}>
+            {busy ? "comparing…" : settingsStale ? "Apply new grouping" : result ? "Compare methods again" : "Compare methods"}
+          </button>
+          {result && (
+            <span className="text-[11px] text-muted" role="status">
+              time-only made {result.naive?.rowCount} pieces · context-aware made {result.hybrid?.rowCount} pieces
+            </span>
+          )}
+          {settingsStale && (
+            <span className="text-[11px] font-medium text-amber-300" role="status">
+              example or grouping settings changed — results below are stale
+            </span>
+          )}
         </div>
-        <button className="btn btn-primary" onClick={rerun} disabled={busy || !datasetId}>
-          {busy ? "running…" : "Re-run naive + hybrid"}
-        </button>
-        {result && (
-          <span className="font-mono text-[11px] text-muted">
-            naive {result.naive?.latencyMs}ms / {result.naive?.rowCount} sessions · hybrid {result.hybrid?.latencyMs}ms / {result.hybrid?.rowCount} sessions
-          </span>
-        )}
+        <details className="mt-3 border-t border-edge/70 pt-3">
+          <summary className="cursor-pointer text-[12px] font-medium text-telemetry min-h-11 flex items-center">Adjust how work is grouped</summary>
+          <div className="flex flex-wrap items-end gap-4 mt-3">
+            <div>
+              <label htmlFor="pipeline-gap-slider" className="text-[10px] font-mono text-muted uppercase block mb-1">Pause before splitting — {gap}s</label>
+              <input id="pipeline-gap-slider" type="range" min={30} max={600} step={10} value={gap} onChange={(e) => setGap(Number(e.target.value))} className="h-11 w-36 accent-cyan-500" />
+            </div>
+            <div>
+              <label htmlFor="pipeline-threshold-slider" className="text-[10px] font-mono text-muted uppercase block mb-1">Confidence needed to link work — {Math.round(threshold * 100)}%</label>
+              <input id="pipeline-threshold-slider" type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="h-11 w-36 accent-cyan-500" />
+            </div>
+            <p className="text-[10.5px] text-muted max-w-[280px]" role="status">
+              Changing these controls does not rerun the comparison. Use “Apply new grouping” when you are ready.
+            </p>
+          </div>
+        </details>
       </div>
 
+      <div className="panel px-4 py-3 border-telemetry/20">
+        <div className="text-[12px] font-medium text-telemetry">What to look for</div>
+        <p className="text-[12px] text-muted leading-relaxed mt-1">
+          In the time-only column, a Slack or email pause can break one invoice task into confusing pieces. In the context-aware column, the same invoice or vendor reference helps those pieces belong together again.
+        </p>
+      </div>
+
+      {runError && (
+        <div className="panel border-pii/40 px-4 py-3" role="alert">
+          <div className="text-[13px] font-medium text-pii">The comparison did not finish</div>
+          <p className="text-[12px] text-muted mt-1">Nothing was changed. Check the example data and try again.</p>
+          <p className="text-[10.5px] font-mono text-muted/70 mt-2">{runError}</p>
+        </div>
+      )}
+
       {/* chaos generator */}
-      <div className="panel p-4">
-        <div className="text-[12px] font-mono text-telemetry mb-2.5">synthetic chaos generator</div>
-        <div className="flex flex-wrap items-end gap-4">
+      <details className="panel p-4 group">
+        <summary className="cursor-pointer text-[12px] font-semibold text-telemetry min-h-11 flex items-center">Stress-test with messier real-world work</summary>
+        <div className="flex flex-wrap items-end gap-4 mt-3">
           <div>
-            <label className="text-[10px] font-mono text-muted uppercase block mb-1">interleaving — {Math.round(chaos.interleaving * 100)}%</label>
-            <input type="range" min={0} max={0.6} step={0.05} value={chaos.interleaving} onChange={(e) => setChaos({ ...chaos, interleaving: Number(e.target.value) })} className="w-32 accent-cyan-500" />
+            <label htmlFor="chaos-interleaving-slider" className="text-[10px] font-mono text-muted uppercase block mb-1">App switching — {Math.round(chaos.interleaving * 100)}%</label>
+            <input id="chaos-interleaving-slider" type="range" min={0} max={0.6} step={0.05} value={chaos.interleaving} onChange={(e) => setChaos({ ...chaos, interleaving: Number(e.target.value) })} className="h-11 w-32 accent-cyan-500" />
           </div>
           <div>
-            <label className="text-[10px] font-mono text-muted uppercase block mb-1">pii density</label>
-            <select value={chaos.pii} onChange={(e) => setChaos({ ...chaos, pii: e.target.value })} className="bg-obsidian border border-edge rounded-md px-2 py-1.5 text-[12px]">
+            <label htmlFor="chaos-pii-select" className="text-[10px] font-mono text-muted uppercase block mb-1">Sensitive text frequency</label>
+            <select id="chaos-pii-select" value={chaos.pii} onChange={(e) => setChaos({ ...chaos, pii: e.target.value })} className="bg-obsidian border border-edge rounded-md px-2 py-1.5 min-h-11 text-[12px]">
               <option>low</option>
               <option>medium</option>
               <option>high</option>
             </select>
           </div>
           <div>
-            <label className="text-[10px] font-mono text-muted uppercase block mb-1">ui noise / typos</label>
-            <select value={chaos.noise} onChange={(e) => setChaos({ ...chaos, noise: e.target.value })} className="bg-obsidian border border-edge rounded-md px-2 py-1.5 text-[12px]">
+            <label htmlFor="chaos-noise-select" className="text-[10px] font-mono text-muted uppercase block mb-1">Messy labels and typos</label>
+            <select id="chaos-noise-select" value={chaos.noise} onChange={(e) => setChaos({ ...chaos, noise: e.target.value })} className="bg-obsidian border border-edge rounded-md px-2 py-1.5 min-h-11 text-[12px]">
               <option>low</option>
               <option>high</option>
             </select>
           </div>
-          <button className="btn btn-primary" onClick={generateChaos} disabled={chaosBusy}>
-            {chaosBusy ? "Generating chaos dataset…" : "Generate chaos dataset"}
+          <button className="btn btn-primary min-h-11" onClick={generateChaos} disabled={chaosBusy}>
+            {chaosBusy ? "Creating stress-test data…" : "Create stress-test data"}
           </button>
         </div>
-        {chaosResult && <p className="font-mono text-[11.5px] text-pass mt-2.5">{chaosResult}</p>}
-      </div>
+        {chaosResult && (
+          <p
+            role={chaosResult.ok ? "status" : "alert"}
+            className={`font-mono text-[11.5px] mt-2.5 ${chaosResult.ok ? "text-pass" : "text-pii"}`}
+          >
+            {chaosResult.message}
+          </p>
+        )}
+      </details>
 
       {busy && !result && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4" role="status">
+          <span className="sr-only">Comparing methods…</span>
           {[0, 1].map((i) => (
             <div key={i} className="panel p-4">
               <div className="skeleton h-4 w-56 mb-4" />
@@ -219,22 +315,39 @@ export default function PipelinePage() {
 
       {/* side-by-side swimlanes */}
       {result?.naive && result?.hybrid && (
-        <section className="space-y-3" aria-label="Visual session swimlanes">
+        <section className="space-y-3" aria-label="Timeline comparison">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <h2 className="text-[12px] font-mono uppercase tracking-[0.14em] text-muted">visual session swimlanes</h2>
+            <h2 className="text-[12px] font-mono uppercase tracking-[0.14em] text-muted">timeline comparison</h2>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-mono text-muted/80">
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#06B6D4" }} />trigger</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#8b8b94" }} />ERP step</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#F59E0B" }} />spreadsheet</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#71717a" }} />comms</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#10B981" }} />terminal</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#06B6D4" }} />start</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#8b8b94" }} />work step</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#F59E0B" }} />spreadsheet workaround</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#71717a" }} />messages and tickets</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#10B981" }} />finish</span>
             </div>
           </div>
           {tourHighlight && (
             <div className="panel border-telemetry/45 px-3.5 py-2.5 text-[12px] text-muted leading-relaxed">
-              <span className="text-telemetry font-medium">Guided tour:</span> Hybrid SQL uses redacted entity anchors and on-device embeddings to stitch Slack interruptions back into the invoice workflow instead of splitting work at every time gap.
+              <span className="text-telemetry font-medium">Guided tour:</span> RitualLens uses cleaned business references and local meaning matching to connect Slack interruptions back to the invoice work around them.
             </div>
           )}
+          {settingsStale && (
+            <div className="panel border-amber-400/40 px-4 py-3" role="status">
+              <span className="text-[12px] font-medium text-amber-300">Settings changed.</span>
+              <span className="text-[12px] text-muted"> The pieces below still use the previous grouping. Choose “Apply new grouping” to refresh them.</span>
+            </div>
+          )}
+          <div className="panel px-4 py-3 xl:hidden" role="status">
+            <div className="text-[12px] font-medium text-telemetry">Phone summary</div>
+            <p className="text-[12px] text-muted leading-relaxed mt-1">
+              Context-aware results are shown first on small screens. Time-only made {result.naive!.rowCount} pieces; context-aware made {result.hybrid!.rowCount} pieces.
+              {result.naive!.rowCount - result.hybrid!.rowCount > 0
+                ? ` Context-aware joined the same activity into ${result.naive!.rowCount - result.hybrid!.rowCount} fewer pieces.`
+                : result.naive!.rowCount - result.hybrid!.rowCount < 0
+                  ? ` Context-aware made ${result.hybrid!.rowCount - result.naive!.rowCount} more pieces, so compare the examples before trusting either method.`
+                  : " Both methods made the same number of pieces."}
+            </p>
+          </div>
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
             {(["naive", "hybrid"] as const).map((method) => {
               const r = result[method]!;
@@ -242,28 +355,42 @@ export default function PipelinePage() {
                 <div
                   key={method}
                   id={method === "hybrid" ? "hybrid-sessionizer-panel" : undefined}
-                  className={`panel p-4 min-w-0 ${tourHighlight && method === "hybrid" ? "ring-1 ring-telemetry/70 shadow-[0_0_24px_rgba(6,182,212,0.18)]" : ""}`}
+                  className={`panel p-4 min-w-0 ${method === "hybrid" ? "order-first xl:order-none" : "order-last xl:order-none"} ${tourHighlight && method === "hybrid" ? "ring-1 ring-telemetry/70 shadow-[0_0_24px_rgba(6,182,212,0.18)]" : ""}`}
                 >
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="text-[13px] font-semibold font-mono">
-                      {method === "naive" ? "naive — contiguous time-gap fragments" : "hybrid — reconstructed non-contiguous threads"}
+                      {method === "naive" ? "Time-only — splits whenever work pauses" : "Context-aware — reconnects related work"}
                     </h3>
-                    <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={() => setSqlOpen(sqlOpen === method ? null : method)}>
-                      exact SQL {sqlOpen === method ? "▾" : "▸"}
+                    <button
+                      className="btn !px-2 !py-1 !text-[10.5px] min-h-11"
+                      onClick={() => setSqlOpen(sqlOpen === method ? null : method)}
+                      aria-expanded={sqlOpen === method}
+                      aria-controls={`${method}-sql-region`}
+                    >
+                      for engineers: exact SQL {sqlOpen === method ? "▾" : "▸"}
                     </button>
                   </div>
                   {sqlOpen === method && (
                     <div className="mb-3">
-                      <pre className="sqlblock panel !bg-obsidian p-3 max-h-72 overflow-y-auto scrollthin">{r.sql}</pre>
+                      <pre
+                        id={`${method}-sql-region`}
+                        role="region"
+                        aria-label={`Exact SQL for the ${method === "naive" ? "time-only" : "context-aware"} method`}
+                        tabIndex={0}
+                        className="sqlblock panel !bg-obsidian p-3 max-h-72 overflow-auto scrollthin focus:outline-none focus:ring-1 focus:ring-telemetry"
+                      >{r.sql}</pre>
                       <p className="text-[10.5px] font-mono text-muted mt-1.5">
-                        latency {r.latencyMs}ms · {r.rowCount} rows · {result.hnsw_mode} · {result.iterative_scan}
+                        finished in {r.latencyMs}ms · produced {r.rowCount} pieces of work
                       </p>
                     </div>
                   )}
-                  <div className="space-y-1 max-h-[440px] overflow-y-auto scrollthin">
-                    {r.sessions.map((s) => {
+                  <div className="space-y-2 max-h-[520px] overflow-y-auto scrollthin pr-1">
+                    {(showAllTraces ? [...r.sessions].sort((a, b) => b.event_count - a.event_count) : [...r.sessions].sort((a, b) => b.event_count - a.event_count).slice(0, 6)).map((s) => {
                       const kind = actionKind(s.trace_text);
-                      const durMin = Math.round((new Date(s.end_ts).getTime() - new Date(s.start_ts).getTime()) / 60000);
+                      const actions = s.trace_text.split(" > ").map((x) => x.trim()).filter(Boolean);
+                      const durationMs = Math.max(0, new Date(s.end_ts).getTime() - new Date(s.start_ts).getTime());
+                      const durMin = Math.round(durationMs / 60000);
+                      const durationLabel = durMin < 1 ? "under a minute" : `about ${durMin} minute${durMin === 1 ? "" : "s"}`;
                       const rowKey = `${s.session_key}:${s.actor_id}`;
                       const expanded = expandedTrace === rowKey;
                       return (
@@ -272,7 +399,7 @@ export default function PipelinePage() {
                           role="button"
                           tabIndex={0}
                           aria-expanded={expanded}
-                          className="group flex items-start gap-2.5 bg-obsidian rounded-md px-2.5 py-1.5 cursor-pointer border border-transparent hover:border-edge focus:outline-none focus:border-telemetry"
+                          className="group flex items-start gap-2.5 bg-obsidian rounded-lg px-3 py-2.5 cursor-pointer border border-transparent hover:border-edge focus:outline-none focus:border-telemetry"
                           onClick={() => setExpandedTrace(expanded ? null : rowKey)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
@@ -281,18 +408,28 @@ export default function PipelinePage() {
                             }
                           }}
                         >
-                          <span className="w-1.5 h-1.5 rounded-full shrink-0 mt-2" style={{ background: KIND_COLORS[kind] }} />
+                          <span className="w-2 h-2 rounded-full shrink-0 mt-2" style={{ background: KIND_COLORS[kind] }} />
                           <div className="min-w-0 flex-1">
-                            <TimelineLane trace={s.trace_text} />
-                            <div className={`${expanded ? "block" : "hidden group-hover:block"} mt-1 text-[10px] font-mono text-muted whitespace-normal break-words leading-relaxed`}>
-                              {s.trace_text.split(" > ").join(" → ")}
+                            <div className="flex items-start justify-between gap-3 mb-1.5">
+                              <div className="text-[12px] font-medium leading-snug">
+                                {traceStepLabel(actions[0] ?? "unknown")} → {traceStepLabel(actions[actions.length - 1] ?? "unknown")}
+                              </div>
+                              <span className="badge !text-[9px] shrink-0" style={{ color: KIND_COLORS[kind] }}>{kind === "trigger" ? "start" : kind === "terminal" ? "finish" : kind === "interruption" ? "interruption" : "work step"}</span>
                             </div>
-                            <div className="text-[9.5px] font-mono text-muted mt-1">{s.actor_id} · {s.event_count} event{s.event_count === 1 ? "" : "s"} · {durMin}m · key {s.session_key}</div>
+                            <TraceStrip trace={s.trace_text} />
+                            <TraceSteps trace={s.trace_text} expanded={expanded} />
+                            <div className="text-[10px] text-muted mt-1.5">
+                              {s.event_count} action{s.event_count === 1 ? "" : "s"} · {durationLabel} · {expanded ? "click to collapse" : "click to see the full sequence"}
+                            </div>
                           </div>
-                          <span className="badge !text-[9px] shrink-0" style={{ color: KIND_COLORS[kind] }}>{kind}</span>
                         </div>
                       );
                     })}
+                    {r.sessions.length > 6 && (
+                      <button className="btn w-full justify-center !py-2 !text-[11px] min-h-11" onClick={() => setShowAllTraces((cur) => !cur)}>
+                        {showAllTraces ? "Show fewer examples" : `Show all ${r.sessions.length} pieces`}
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -304,6 +441,23 @@ export default function PipelinePage() {
   );
 }
 
+function traceStepLabel(step: string): string {
+  if (/^[a-z0-9_]+$/i.test(step)) return actionLabel(step);
+  return step
+    .replace(/<INVOICE_ID_[^>]+>/gi, "[invoice]")
+    .replace(/<PO_ID_[^>]+>/gi, "[purchase order]")
+    .replace(/<AMOUNT_BUCKET_[^>]+>/gi, "[amount]")
+    .replace(/<IBAN_[^>]+>/gi, "[bank account]")
+    .replace(/<EMAIL_[^>]+>/gi, "[email]")
+    .replace(/<EIN_[^>]+>/gi, "[tax id]")
+    .replace(/<SSN_[^>]+>/gi, "[tax id]")
+    .replace(/<PAYMENT_CARD_[^>]+>/gi, "[payment card]")
+    .replace(/<PHONE_[^>]+>/gi, "[phone number]")
+    .replace(/<PERSON_NAME_[^>]+>/gi, "[person]")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function actionColor(action: string): string {
   if (/slack|email|escalation|evidence/.test(action)) return "#71717a";
   if (/fx_|spreadsheet/.test(action)) return "#F59E0B";
@@ -312,25 +466,39 @@ function actionColor(action: string): string {
   return "#8b8b94";
 }
 
-function TimelineLane({ trace }: { trace: string }) {
+function TraceStrip({ trace }: { trace: string }) {
   const actions = trace.split(" > ").map((x) => x.trim()).filter(Boolean);
-  if (actions.length === 0) return <div className="h-6 rounded bg-edge/40" />;
+  if (actions.length === 0) return <div className="h-1.5 rounded bg-edge/40" />;
   const widthPct = 100 / Math.max(actions.length, 4);
   return (
-    <div className="mb-1">
-      <div className="flex h-6 overflow-hidden rounded-md border border-edge/60 bg-black/25" title={actions.join(" → ")}>
-        {actions.slice(0, 24).map((action, i) => (
-          <div
-            key={`${action}-${i}`}
-            className="relative h-full border-r border-black/35 last:border-r-0"
-            style={{ width: `${widthPct}%`, background: `${actionColor(action)}33`, borderTop: `2px solid ${actionColor(action)}` }}
-            title={action}
-          >
-            <span className="absolute inset-0 px-1 truncate text-[8.5px] leading-6 font-mono text-ink/75">{action.replace(/_/g, " ")}</span>
-          </div>
-        ))}
-      </div>
-      <div className="sr-only">{actions.join(" → ")}</div>
+    <div className="mb-2 flex h-1.5 overflow-hidden rounded-full border border-edge/50 bg-black/25" aria-hidden="true">
+      {actions.slice(0, 32).map((action, i) => (
+        <div
+          key={`${action}-${i}`}
+          className="h-full border-r border-black/35 last:border-r-0"
+          style={{ width: `${widthPct}%`, background: actionColor(action) }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function TraceSteps({ trace, expanded }: { trace: string; expanded: boolean }) {
+  const actions = trace.split(" > ").map((x) => x.trim()).filter(Boolean);
+  const visible = expanded ? actions : actions.slice(0, 5);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {visible.map((action, i) => (
+        <span key={`${action}-${i}`} className="inline-flex max-w-[240px] items-center gap-1 overflow-hidden rounded-md border border-edge/70 bg-surface/80 px-1.5 py-1 text-[10px] leading-none text-ink/85">
+          {i > 0 && <span className="text-muted/70" aria-hidden="true">→</span>}
+          <span className="truncate">{traceStepLabel(action)}</span>
+        </span>
+      ))}
+      {!expanded && actions.length > visible.length && (
+        <span className="rounded-md border border-dashed border-edge px-1.5 py-1 text-[10px] leading-none text-muted">
+          +{actions.length - visible.length} more
+        </span>
+      )}
     </div>
   );
 }

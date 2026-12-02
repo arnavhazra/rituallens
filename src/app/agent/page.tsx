@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { scrubText, entityAnchor, auditResidualPii } from "@/engine/privacy";
 import { embedClientSide, nerInit, nerScan } from "@/lib/embed-client";
 import { useByok } from "@/components/Shell";
+import { PageIntro } from "@/components/PageIntro";
 
 interface SandEvent {
   actor_id: string;
@@ -92,7 +93,9 @@ export default function AgentPage() {
   }>(null);
   const [captureActive, setCaptureActive] = useState(false);
   const [captureLog, setCaptureLog] = useState<string[]>([]);
-  const [dragState, setDragState] = useState<null | { rows: number; errors: string[]; result: string | null }>(null);
+  const [dragState, setDragState] = useState<null | { rows: number; errors: string[]; result: { ok: boolean; text: string } | null }>(null);
+  const [uploading, setUploading] = useState(false);
+  const [displayMediaSupported, setDisplayMediaSupported] = useState<boolean | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const stopRef = useRef(false);
@@ -224,6 +227,10 @@ export default function AgentPage() {
   }, [replayClock, emitReplayLine, replayStarted]);
 
   useEffect(() => {
+    setDisplayMediaSupported(typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia);
+  }, []);
+
+  useEffect(() => {
     if (sessionStorage.getItem("rituallens:tour:capture") !== "1") return;
     const timer = window.setTimeout(() => {
       sessionStorage.removeItem("rituallens:tour:capture");
@@ -268,17 +275,23 @@ export default function AgentPage() {
         },
       ],
     };
-    const res = await fetch("/api/ingest/events", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(probe),
-    });
+    let server422: boolean | null = null;
+    try {
+      const res = await fetch("/api/ingest/events", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(probe),
+      });
+      server422 = res.status === 422;
+    } catch {
+      server422 = null; // network failure — server check could not run
+    }
     setPiiTest({
       raw,
       redacted: scrubbed.redacted,
       entities: scrubbed.entities.map((e) => ({ type: e.type, token: e.token })),
       anchor: entityAnchor(scrubbed.entities),
-      server422: res.status === 422,
+      server422,
       nerCaught,
     });
   }
@@ -308,9 +321,11 @@ export default function AgentPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message ?? json.error ?? "ingest failed");
+      const sessionCount = Number(json.sessions_reconstructed ?? 0);
+      const workflowNames = (json.matched_rituals ?? []).map((name: string) => name.replace(/[-_]/g, " ")).join(", ");
       setCommitState({
         ok: true,
-        text: `accepted ${json.accepted} · auto-embedded ${json.embedding?.auto_embedded ?? 0} server-side · ${json.sessions_reconstructed} sessions reconstructed · rituals matched: ${json.matched_rituals.join(", ") || "none yet"}`,
+        text: `saved ${json.accepted} desktop actions · rebuilt ${sessionCount} piece${sessionCount === 1 ? "" : "s"} of work · matched workflow: ${workflowNames || "none yet"}`,
       });
       if (json.matched_rituals?.length) {
         sessionStorage.setItem("rituallens:matched", json.matched_rituals[0]);
@@ -424,9 +439,12 @@ export default function AgentPage() {
   }
 
   async function ingestFile(file: File) {
-    const text = await file.text();
-    const errors: string[] = [];
-    const rows: Record<string, unknown>[] = [];
+    setUploading(true);
+    setDragState(null);
+    try {
+      const text = await file.text();
+      const errors: string[] = [];
+      const rows: Record<string, unknown>[] = [];
     if (file.name.endsWith(".csv")) {
       const lines = text.trim().split("\n");
       const headers = lines[0].split(",").map((h) => h.trim());
@@ -455,25 +473,30 @@ export default function AgentPage() {
     } else {
       errors.push("unsupported file type — use .jsonl, .json, or .csv");
     }
-    setDragState({ rows: rows.length, errors, result: null });
-    if (rows.length > 0 && errors.length === 0) {
-      try {
-        const res = await fetch("/api/ingest/events", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ events: rows }),
-        });
-        const json = await res.json();
-        setDragState({
-          rows: rows.length,
-          errors,
-          result: res.ok
-            ? `receipt: accepted ${json.accepted}, rejected ${json.rejected} · auto-embedded ${json.embedding?.auto_embedded ?? 0} · matched: ${json.matched_rituals.join(", ") || "—"}`
-            : `rejected: ${json.error} (${res.status})`,
-        });
-      } catch (e) {
-        setDragState({ rows: rows.length, errors, result: `upload failed: ${String(e)}` });
+      setDragState({ rows: rows.length, errors, result: null });
+      if (rows.length > 0 && errors.length === 0) {
+        try {
+          const res = await fetch("/api/ingest/events", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ events: rows }),
+          });
+          const json = await res.json();
+          setDragState({
+            rows: rows.length,
+            errors,
+            result: res.ok
+              ? { ok: true, text: `saved ${json.accepted} rows, rejected ${json.rejected} · matched workflow: ${json.matched_rituals.join(", ") || "—"}` }
+              : { ok: false, text: `rejected: ${json.error} (${res.status})` },
+          });
+        } catch (e) {
+          setDragState({ rows: rows.length, errors, result: { ok: false, text: `upload failed: ${String(e)}` } });
+        }
       }
+    } catch (e) {
+      setDragState({ rows: 0, errors: [`could not read file: ${String(e)}`], result: null });
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -489,27 +512,38 @@ export default function AgentPage() {
     ev.target.value = "";
   }
 
-  const curlExample = `curl -X POST "$RITUALLENS_URL/api/ingest/events" \\
-  -H "content-type: application/json" \\
-  -d @redacted-desktop-batch.json
-# production collectors redact + embed on-device before posting —
-# RitualLens re-audits server-side and hard-rejects residual raw PII (422)`;
+  const collectorExample = `{
+  "actor_id": "desktop-collector",
+  "ts": "2026-01-15T14:32:00Z",
+  "app_name": "NetSuite",
+  "window_title_redacted": "Vendor bill [invoice id]",
+  "event_type": "click",
+  "ui_element_hint": "Approve invoice [invoice id] after matching [purchase order]",
+  "canonical_action": "approve"
+}
+
+One row means one desktop action. Private names, amounts, account
+numbers, and identifiers should already be replaced with safe tokens.`;
 
   const replayProgress = Math.min(100, Math.round((replayClock / 11_600) * 100));
   const redactionCount = pipeline.reduce((a, row) => a + row.entities, 0);
+  const privacyMeasured = events.length > 0 || piiTest !== null || commitState !== null || captureActive;
   const embeddingActive = replayStarted || captureActive || events.length > 0;
-  const embeddingLabel = embedProvenance === "fallback" ? "Fallback: n-gram" : embeddingActive ? "Active · On-Device MiniLM-q8" : "Ready · Local MiniLM-q8";
+  const embeddingLabel = embedProvenance === "fallback" ? "Backup · simple local matching" : embeddingActive ? "Active · small on-device AI" : "Ready · small on-device AI";
   const embeddingBadgeClass = embedProvenance === "fallback" ? "badge-warn" : "badge-pass";
 
   return (
     <div className="space-y-4">
+      <PageIntro step="Capture" title="Watch private desktop work become safe data">
+        Start the short invoice demo. RitualLens hides names, amounts, and other private details inside the browser, then shows exactly what would be uploaded before you save it.
+      </PageIntro>
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_390px] gap-4 items-start">
         {/* guided sandbox zone */}
         <section className="panel p-4 xl:p-5 min-w-0">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-[16px] font-semibold tracking-tight">Guided privacy replay</h2>
-              <p className="text-[12px] text-muted mt-1">A 12-second interleaved invoice task across ERP, spreadsheet, and comms — scrubbed and embedded locally before ingest.</p>
+              <h2 className="text-[16px] font-semibold tracking-tight">Try the 12-second invoice demo</h2>
+              <p className="text-[12px] text-muted mt-1">A realistic invoice check — making sure a bill matches what was ordered and received — jumps between NetSuite, Excel, Slack, and Outlook. Private details are cleaned locally before upload.</p>
             </div>
             <span className={`badge ${embeddingBadgeClass}`}>{embeddingLabel}</span>
           </div>
@@ -517,19 +551,26 @@ export default function AgentPage() {
           <div className="panel !bg-obsidian p-3 mb-4">
             <div className="flex flex-wrap items-center gap-2.5">
               <button className="btn btn-primary" onClick={toggleReplay}>
-                {replaying ? "Pause replay" : replayDone ? "Replay again" : replayStarted ? "Resume replay" : "Replay 12s Interleaved Task"}
+                {replaying ? "Pause demo" : replayDone ? "Run demo again" : replayStarted ? "Resume demo" : "Start 12-second demo"}
               </button>
               <button className="btn" onClick={stepReplay} disabled={replayDone}>Step</button>
               <button className="btn" onClick={startReplay}>Restart</button>
               <div className="segmented" aria-label="replay speed">
                 {[1, 2].map((s) => (
-                  <button key={s} data-active={replaySpeed === s} onClick={() => setReplaySpeed(s)}>{s}x</button>
+                  <button key={s} data-active={replaySpeed === s} aria-pressed={replaySpeed === s} onClick={() => setReplaySpeed(s)}>{s}x</button>
                 ))}
               </div>
-              <button className="btn btn-danger ml-auto" onClick={injectPiiTest}>Test PII Interception</button>
+              <button className="btn ml-auto" onClick={injectPiiTest}>Prove privacy protection</button>
             </div>
             <div className="flex items-center gap-3 mt-3">
-              <div className="progress-track flex-1"><div className="progress-fill" style={{ width: `${replayProgress}%` }} /></div>
+              <div
+                className="progress-track flex-1"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={replayProgress}
+                aria-label="Demo replay progress"
+              ><div className="progress-fill" style={{ width: `${replayProgress}%` }} /></div>
               <span className="font-mono text-[10.5px] text-muted w-28 text-right">
                 step {Math.max(0, replayIdx + 1)}/{REPLAY_SCRIPT.length} · {(replayClock / 1000).toFixed(1)}s
               </span>
@@ -538,7 +579,7 @@ export default function AgentPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <SandboxCard
-              title="NetSuite ERP"
+              title="NetSuite — invoice system"
               subtitle="2 pending vendor bills"
               accent="cyan"
               rows={[
@@ -553,8 +594,8 @@ export default function AgentPage() {
               onAction={(hint, action) => emit("NetSuite", hint, "NetSuite — Vendor Bills", action, "click")}
             />
             <SandboxCard
-              title="Excel — FX-Recon-FY26.xlsx"
-              subtitle="editable FX reconciliation grid"
+              title="Excel — currency conversion sheet"
+              subtitle="currency conversion spreadsheet"
               accent="amber"
               rows={[
                 { label: "row 14: INV-3197 EUR/USD variance +1.8%", action: "fx_calculate" },
@@ -590,15 +631,24 @@ export default function AgentPage() {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button className="btn" onClick={captureActive ? stopCapture : startCapture}>
-              {captureActive ? "■ stop tab capture" : "◎ optional real tab capture"}
+            <button
+              className="btn"
+              onClick={captureActive ? stopCapture : startCapture}
+              disabled={displayMediaSupported === false && !captureActive}
+              title={displayMediaSupported === false ? "Real tab capture is not supported in this browser" : undefined}
+            >
+              {captureActive ? "Stop tab capture" : "Try real tab capture"}
             </button>
-            <span className="text-[10.5px] text-muted font-mono">optional vision fusion — frames are masked locally and never persisted</span>
+            <span className="text-[10.5px] text-muted font-mono">
+              {displayMediaSupported === false
+                ? "real tab capture needs a browser with screen-sharing support (e.g. desktop Chrome or Edge) — the demo above works without it"
+                : "optional visual check — frames are masked in the browser and never saved"}
+            </span>
           </div>
           {captureLog.length > 0 && (
-            <div className="panel !bg-obsidian p-3 mt-3">
-              <div className="text-[11px] font-mono text-telemetry mb-1.5">tab capture — privacy-preserving over-redaction</div>
-              {captureLog.map((l, i) => <div key={i} className="text-[11px] font-mono text-muted truncate">{l}</div>)}
+            <div className="panel !bg-obsidian p-3 mt-3" role="log" aria-label="Tab capture log">
+              <div className="text-[11px] font-mono text-telemetry mb-1.5">tab capture — privacy-safe masking</div>
+              {captureLog.map((l, i) => <div key={i} className="text-[11px] font-mono text-muted break-words">{l}</div>)}
             </div>
           )}
         </section>
@@ -607,103 +657,130 @@ export default function AgentPage() {
         <aside className="space-y-4 min-w-0">
           <div className="panel p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold font-mono text-telemetry">Collector Status</h3>
-              <span className="badge badge-pass !text-[10px]">Local Scrubbing ON</span>
+              <h3 className="text-[13px] font-semibold font-mono text-telemetry">Privacy check</h3>
+              <span className="badge badge-pass !text-[10px]">Privacy filter on</span>
             </div>
             <div className="panel !bg-obsidian px-3 py-3 flex items-center justify-between">
               <div>
-                <div className="text-[10px] font-mono text-muted uppercase">raw PII sent to cloud</div>
-                <div className="font-mono text-pass text-2xl font-semibold">{rawPiiBytes} B</div>
+                <div className="text-[10px] font-mono text-muted uppercase">private details sent to cloud</div>
+                {privacyMeasured ? (
+                  <div className="font-mono text-pass text-2xl font-semibold">{rawPiiBytes === 0 ? "None" : `${rawPiiBytes} B`}</div>
+                ) : (
+                  <div className="font-mono text-muted text-sm font-semibold mt-1">Nothing measured yet — no upload attempted</div>
+                )}
               </div>
-              <span className="badge badge-pass">zero egress</span>
+              {privacyMeasured ? (
+                <span className="badge badge-pass">measured: no private text leaves</span>
+              ) : (
+                <span className="badge">run the demo to measure</span>
+              )}
             </div>
             <div className="space-y-2 text-[12px]">
-              <div className="flex justify-between gap-4"><span className="text-muted shrink-0">posture</span><span className="text-right">macOS Accessibility + Vision Diff compatible</span></div>
-              <div className="flex justify-between gap-4"><span className="text-muted shrink-0">capture mode</span><span className="font-mono text-[11px] text-right">{captureActive ? "tab capture active" : "browser emulation — native daemon idle"}</span></div>
-              <div className="flex justify-between gap-4 items-center"><span className="text-muted shrink-0">embeddings</span><span className={`badge !text-[10px] ${embeddingBadgeClass}`}>{embeddingLabel}</span></div>
+              <div className="flex justify-between gap-4"><span className="text-muted shrink-0">privacy mode</span><span className="text-right">desktop activity is cleaned before upload</span></div>
+              <div className="flex justify-between gap-4"><span className="text-muted shrink-0">capture mode</span><span className="font-mono text-[11px] text-right">{captureActive ? "tab capture active" : "browser demo mode"}</span></div>
+              <div className="flex justify-between gap-4 items-center"><span className="text-muted shrink-0">on-device understanding</span><span className={`badge !text-[10px] ${embeddingBadgeClass}`}>{embeddingLabel}</span></div>
               <div className="flex justify-between gap-4 items-center">
-                <span className="text-muted shrink-0">Tier-2 NER</span>
-                <button onClick={toggleNer} className={`badge !text-[10px] cursor-pointer ${nerStatus === "on" ? "badge-pass" : nerStatus === "loading" ? "badge-cyan" : nerStatus === "unavailable" ? "badge-pii" : ""}`}>
-                  {nerStatus === "on" ? `on · ${nerStats.ms}ms · ${nerStats.caught} caught` : nerStatus === "loading" ? "downloading model…" : nerStatus === "unavailable" ? "unavailable — Tier-1 fallback" : "off — click to lazy-load"}
+                <span className="text-muted shrink-0">extra privacy scan</span>
+                <button
+                  onClick={toggleNer}
+                  className={`btn min-h-[44px] !text-[11px] shrink-0 ${nerStatus === "on" ? "!border-pass/50 text-pass" : nerStatus === "loading" ? "!border-telemetry/50 text-telemetry" : nerStatus === "unavailable" ? "!border-pii/50 text-pii" : ""}`}
+                  aria-pressed={nerStatus === "on"}
+                >
+                  {nerStatus === "on" ? `on · ${nerStats.ms}ms · ${nerStats.caught} private details caught` : nerStatus === "loading" ? "downloading privacy scanner…" : nerStatus === "unavailable" ? "unavailable — basic filter still on" : "off — tap to turn on"}
                 </button>
               </div>
               {nerStatus === "loading" && (
                 <div>
-                  <div className="progress-track"><div className="progress-fill" style={{ width: `${nerProgress}%` }} /></div>
-                  <div className="text-[9.5px] font-mono text-muted mt-1 text-right">{Math.round(nerProgress)}% model download</div>
+                  <div
+                    className="progress-track"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(nerProgress)}
+                    aria-label="Privacy scanner download progress"
+                  ><div className="progress-fill" style={{ width: `${nerProgress}%` }} /></div>
+                  <div className="text-[9.5px] font-mono text-muted mt-1 text-right">downloading privacy scanner — {Math.round(nerProgress)}%</div>
                 </div>
               )}
             </div>
             <p className="text-[10.5px] text-muted/80 leading-relaxed border-t border-edge pt-2">
-              Simulated desktop collector emitting production macOS Accessibility &amp; Vision Diff telemetry.
+              This demo simulates the same kind of desktop activity the real Mac collector would produce, but it never reads other apps from this browser tab.
             </p>
           </div>
 
           {replayDone && (
-            <div className="panel p-4 border-pass/40">
+            <div className="panel p-4 border-pass/40" role="status" aria-label="Demo complete">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-[13px] font-semibold text-pass">Replay complete</h3>
-                <span className="badge badge-pass">privacy verified</span>
+                <h3 className="text-[13px] font-semibold text-pass">Demo complete</h3>
+                <span className="badge badge-pass">privacy check passed</span>
               </div>
               <div className="grid grid-cols-3 gap-2 font-mono text-center">
-                <div className="panel !bg-obsidian p-2"><div className="text-lg text-ink">{pipeline.length}</div><div className="text-[9px] text-muted">events captured</div></div>
+                <div className="panel !bg-obsidian p-2"><div className="text-lg text-ink">{pipeline.length}</div><div className="text-[9px] text-muted">actions captured</div></div>
                 <div className="panel !bg-obsidian p-2"><div className="text-lg text-pass">{redactionCount}</div><div className="text-[9px] text-muted">redactions</div></div>
-                <div className="panel !bg-obsidian p-2"><div className="text-lg text-pass">0 B</div><div className="text-[9px] text-muted">raw PII outbound</div></div>
+                <div className="panel !bg-obsidian p-2"><div className="text-lg text-pass">None</div><div className="text-[9px] text-muted">raw private details sent</div></div>
               </div>
-              <p className="text-[10.5px] font-mono text-muted mt-2">{embeddingLabel} · redaction diff below is the exact outbound payload shape</p>
+              <p className="text-[10.5px] font-mono text-muted mt-2">{embeddingLabel} · compare the private original with the safe upload below</p>
+              <button className="btn btn-primary w-full mt-3" onClick={commit} disabled={events.length === 0 || committing}>
+                {committing ? "Saving safe sample…" : "Next: add this safe sample to the workflow map"}
+              </button>
             </div>
           )}
 
           <div className="panel p-4 min-w-0">
             <div className="flex items-center justify-between gap-3 mb-3">
               <div>
-                <h3 className="text-[13px] font-semibold font-mono text-telemetry">Live Privacy Pipeline</h3>
-                <div className="text-[10px] font-mono text-muted mt-1">{events.length} events staged · before/after redaction diff</div>
+                <h3 className="text-[13px] font-semibold font-mono text-telemetry">What would be uploaded</h3>
+                <div className="text-[10px] font-mono text-muted mt-1">{events.length} actions ready · before and after privacy filtering</div>
               </div>
-              <button className="btn btn-primary !py-1.5 !text-[11.5px]" onClick={commit} disabled={events.length === 0 || committing}>
-                {committing ? "committing…" : "Commit to Neon →"}
-              </button>
+              {!replayDone && events.length > 0 && (
+                <button className="btn btn-primary !py-1.5 !text-[11.5px]" onClick={commit} disabled={committing}>
+                  {committing ? "saving…" : "Add to workflow map →"}
+                </button>
+              )}
             </div>
             {commitState && (
-              <div className={`panel !bg-obsidian px-3 py-2 mb-3 text-[12px] font-mono ${commitState.ok ? "text-pass" : "text-pii"}`}>
-                {commitState.text}
-                {commitState.ok && <button className="btn !py-0.5 !px-2 !text-[10px] ml-3" onClick={() => router.push("/rituals")}>view in /rituals →</button>}
+              <div
+                role={commitState.ok ? "status" : "alert"}
+                className={`panel !bg-obsidian px-3 py-2 mb-3 text-[12px] font-mono break-words ${commitState.ok ? "text-pass" : "text-pii !border-pii/50"}`}
+              >
+                {commitState.ok ? commitState.text : `Could not save: ${commitState.text}`}
+                {commitState.ok && <button className="btn !py-0.5 !px-2 !text-[10px] ml-3" onClick={() => router.push("/rituals")}>view workflow map →</button>}
               </div>
             )}
             {piiTest && (
               <div className="panel !bg-obsidian p-3 mb-3 space-y-1.5 text-[11.5px] font-mono">
-                <div className="text-pii">raw: {piiTest.raw.slice(0, 130)}…</div>
-                <div className="text-pass">redacted: {piiTest.redacted.slice(0, 130)}…</div>
+                <div className="text-pii break-words whitespace-pre-wrap">raw: {piiTest.raw}</div>
+                <div className="text-pass break-words whitespace-pre-wrap">redacted: {piiTest.redacted}</div>
                 <div className="text-muted">
-                  entities: {piiTest.entities.map((e) => `${e.type}→${e.token}`).join(" · ") || "none"}
-                  {piiTest.anchor && <> · anchor <span className="text-cyan-300">{piiTest.anchor.slice(0, 12)}…</span></>}
-                  {piiTest.nerCaught.length > 0 && <> · NER caught: {piiTest.nerCaught.join(", ")}</>}
+                  private details found: {piiTest.entities.map((e) => `${e.type}→${e.token}`).join(" · ") || "none"}
+                  {piiTest.anchor && <> · safe reference fingerprint <span className="text-cyan-300">{piiTest.anchor.slice(0, 12)}…</span> links matching work without revealing it</>}
+                  {piiTest.nerCaught.length > 0 && <> · extra scan caught: {piiTest.nerCaught.join(", ")}</>}
                 </div>
-                <div className={piiTest.server422 ? "text-pass" : "text-pii"}>
-                  server boundary: deliberately unscrubbed probe → {piiTest.server422 ? "HTTP 422 rejected, zero rows persisted ✓" : "unexpectedly accepted ✗"}
+                <div className={piiTest.server422 ? "text-pass" : "text-pii"} role={piiTest.server422 ? "status" : "alert"}>
+                  server safety check: deliberately uncleaned test → {piiTest.server422 === null ? "could not reach the server — check your connection and try again" : piiTest.server422 ? "rejected before anything was saved ✓" : "unexpectedly accepted ✗"}
                 </div>
               </div>
             )}
             <div className="max-h-[520px] overflow-y-auto scrollthin space-y-1.5">
               {pipeline.length === 0 && (
                 <div className="text-center py-8">
-                  <p className="text-muted text-[12px]">Run the guided replay or click a sandbox action.</p>
-                  <p className="text-muted/70 text-[10.5px] font-mono mt-1">Tier-1 scrub → entity anchor → on-device embedding → staged batch</p>
+                  <p className="text-muted text-[12px]">Start the demo or choose an action in one of the app windows.</p>
+                  <p className="text-muted/70 text-[10.5px] font-mono mt-1">hide private details → link related work → understand locally → prepare upload</p>
                 </div>
               )}
               {pipeline.map((p, i) => (
                 <div key={i} className="panel !bg-obsidian px-3 py-2 space-y-1.5">
                   <div className="min-w-0">
-                    <div className="text-[9.5px] font-mono text-muted/60">before · raw stays local</div>
-                    <div className="text-[11px] font-mono text-muted truncate">{p.raw}</div>
+                    <div className="text-[9.5px] font-mono text-muted/60">before · stays on this device</div>
+                    <div className="text-[11px] font-mono text-muted break-words whitespace-pre-wrap">{p.raw}</div>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[9.5px] font-mono text-pass/70">after · outbound payload</div>
-                    <div className="text-[11px] font-mono text-pass/90 truncate">{p.redacted}</div>
+                    <div className="text-[9.5px] font-mono text-pass/70">after · safe to upload</div>
+                    <div className="text-[11px] font-mono text-pass/90 break-words whitespace-pre-wrap">{p.redacted}</div>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono text-muted">
-                    <span>T1 {p.tier1Ms}ms · {p.entities} ent · emb {p.embedMs}ms</span>
-                    <span className={p.model.includes("MiniLM") ? "text-pass" : "text-bottleneck"}>{p.model.replace("Xenova/all-MiniLM-L6-v2:q8", "On-Device MiniLM-q8").replace("deterministic-ngram-v1", "Fallback: n-gram")}</span>
+                    <span>privacy check {p.tier1Ms}ms · {p.entities} private details hidden · local understanding {p.embedMs}ms</span>
+                    <span className={p.model.includes("MiniLM") ? "text-pass" : "text-bottleneck"}>{p.model.replace("Xenova/all-MiniLM-L6-v2:q8", "Small on-device AI").replace("deterministic-ngram-v1", "Simple local backup")}</span>
                   </div>
                 </div>
               ))}
@@ -715,40 +792,51 @@ export default function AgentPage() {
       {/* external collector ingest */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div
-          className="panel p-5 border-dashed !border-edge text-center cursor-pointer hover:!border-telemetry transition-colors"
+          className="panel p-5 border-dashed !border-edge text-center"
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
         >
-          <div className="text-[13px] font-medium mb-1">External collector JSONL / CSV ingest</div>
-          <div className="text-[11.5px] text-muted mb-3">Upload redacted telemetry using the canonical contract — row-level validation errors shown before upload.</div>
+          <div className="text-[13px] font-medium mb-1">Add activity from another collector</div>
+          <div className="text-[11.5px] text-muted mb-3">Upload a JSONL, JSON, or CSV file of already-cleaned desktop activity. RitualLens checks each row before anything is uploaded.</div>
           <input
             ref={fileInputRef}
             type="file"
             accept=".jsonl,.json,.csv"
             className="hidden"
             onChange={handleFileInput}
-            aria-label="Choose desktop telemetry file"
+            aria-label="Choose desktop activity file"
           />
           <button
             type="button"
-            className="w-full rounded-lg border-2 border-dashed border-telemetry/45 bg-telemetry/[0.04] px-4 py-5 mb-3 hover:border-telemetry transition-colors"
+            className="w-full rounded-lg border-2 border-dashed border-telemetry/45 bg-telemetry/[0.04] px-4 py-5 mb-3 hover:border-telemetry transition-colors disabled:opacity-60"
             onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
           >
-            <span className="block text-[12.5px] font-medium text-ink">Drop .jsonl, .json, or .csv telemetry file here, or click to browse</span>
-            <span className="block text-[10px] font-mono text-muted mt-1.5">validated locally → POST /api/ingest/events</span>
+            <span className="block text-[12.5px] font-medium text-ink">
+              {uploading ? "Checking and uploading…" : "Drop a .jsonl, .json, or .csv activity file here, or tap to browse"}
+            </span>
+            <span className="block text-[10px] font-mono text-muted mt-1.5">checked for private details first → then sent securely</span>
           </button>
-          <button className="btn !text-[11.5px]" onClick={downloadSample}>Download Sample Desktop Telemetry JSONL</button>
+          <button className="btn !text-[11.5px]" onClick={downloadSample}>Download a sample activity file</button>
           {dragState && (
-            <div className="mt-3 text-[11.5px] font-mono text-left">
+            <div className="mt-3 text-[11.5px] font-mono text-left break-words">
               <p className="text-muted">rows parsed: {dragState.rows}</p>
-              {dragState.errors.map((e, i) => <p key={i} className="text-pii">{e}</p>)}
-              {dragState.result && <p className="text-pass">{dragState.result}</p>}
+              {dragState.errors.map((e, i) => <p key={i} role="alert" className="text-pii">{e}</p>)}
+              {dragState.result && (
+                <p role={dragState.result.ok ? "status" : "alert"} className={dragState.result.ok ? "text-pass" : "text-pii"}>
+                  {dragState.result.text}
+                </p>
+              )}
             </div>
           )}
         </div>
         <div className="panel p-5">
-          <div className="text-[13px] font-medium mb-2">Desktop collector contract</div>
-          <pre className="sqlblock sqlblock-wrap panel !bg-obsidian p-3">{curlExample}</pre>
+          <div className="text-[13px] font-medium mb-2">What an activity row looks like</div>
+          <pre className="sqlblock sqlblock-wrap panel !bg-obsidian p-3">{collectorExample}</pre>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-[11px] font-mono text-telemetry">for engineers: upload endpoint</summary>
+            <p className="text-[11px] text-muted leading-relaxed mt-2">POST a JSON array of rows like this to <span className="font-mono">/api/ingest/events</span>. The server checks them again and rejects anything that still contains private details.</p>
+          </details>
         </div>
       </div>
     </div>

@@ -4,8 +4,8 @@ import "./globals.css";
 import { Shell } from "@/components/Shell";
 
 export const metadata: Metadata = {
-  title: "RitualLens — Process Intelligence",
-  description: "Privacy-first desktop telemetry ingestion, session reconstruction, ritual discovery, and automation blueprinting.",
+  title: "RitualLens — See how work really happens",
+  description: "RitualLens turns desktop activity into clear workflow maps while sensitive text stays on the device.",
 };
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });

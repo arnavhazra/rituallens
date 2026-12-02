@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, createContext, useContext } from "react";
 import { ArchitectureDrawer } from "./ArchitectureDrawer";
+import { AccessibleDialog } from "./AccessibleDialog";
 
 const NAV = [
-  { href: "/rituals", label: "Rituals", shortLabel: "Rituals" },
-  { href: "/agent", label: "Live Agent & Ingest", shortLabel: "Agent" },
-  { href: "/pipeline", label: "Sessionizer", shortLabel: "Sessionizer" },
-  { href: "/evals", label: "Eval & CI Gate", shortLabel: "Evals" },
+  { href: "/agent", label: "Capture", shortLabel: "Capture" },
+  { href: "/rituals", label: "Workflows", shortLabel: "Work" },
+  { href: "/pipeline", label: "Stitching", shortLabel: "Stitch" },
+  { href: "/evals", label: "Quality", shortLabel: "Quality" },
 ];
 
 interface Byok {
@@ -28,6 +29,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <ByokContext.Provider value={{ key: byokKey, setKey: setByokKey }}>
       <div className="min-h-screen flex flex-col">
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-md focus:bg-telemetry focus:px-3 focus:py-2 focus:text-obsidian focus:font-semibold">
+          Skip to content
+        </a>
         <header className="border-b border-edge bg-surface/80 backdrop-blur sticky top-0 z-40">
           <div className="max-w-[1500px] mx-auto px-3 md:px-5 min-h-14 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <Link href="/rituals" className="flex items-center gap-2.5 mr-2">
@@ -36,56 +40,78 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
               <span className="font-semibold tracking-tight text-[15px]">RitualLens</span>
             </Link>
-            <nav className="order-3 md:order-none w-full md:w-auto min-w-0 flex items-center gap-1 overflow-x-auto scrollthin">
+            <nav className="hidden md:flex md:order-none md:w-auto min-w-0 items-center gap-1 overflow-x-auto scrollthin" aria-label="Primary navigation">
               {NAV.map((n) => (
                 <Link
                   key={n.href}
                   href={n.href}
+                  aria-current={pathname.startsWith(n.href) ? "page" : undefined}
                   className={`px-2 md:px-3 py-1.5 rounded-md text-[12px] md:text-[13px] whitespace-nowrap transition-colors ${
                     pathname.startsWith(n.href)
                       ? "bg-white/8 text-ink font-medium"
                       : "text-muted hover:text-ink"
                   }`}
                 >
-                  <span className="md:hidden">{n.shortLabel}</span>
-                  <span className="hidden md:inline">{n.label}</span>
+                  {n.label}
                 </Link>
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-2.5">
-              <span className="hidden sm:inline-flex"><span className="badge badge-cyan"><span className="livedot" />Synthetic Demo Tenant</span></span>
-              <span className="hidden md:inline-flex"><span className="badge badge-pass">Local Scrubbing ON</span></span>
-              <button className="btn !py-1.5 !text-xs" onClick={() => setSettingsOpen(true)}>BYOK</button>
-              <button className="btn !py-1.5 !text-xs" onClick={() => setArchOpen(true)}>Architecture</button>
+              <span className="hidden sm:inline-flex"><span className="badge badge-cyan"><span className="livedot" />Demo data</span></span>
+              <span className="inline-flex"><span className="badge badge-pass !text-[10px] md:!text-[11px]">Privacy on</span></span>
+              <button className="btn !py-1.5 !text-xs" onClick={() => setSettingsOpen(true)}><span className="sm:hidden">AI key</span><span className="hidden sm:inline">Use my AI key</span></button>
+              <button className="btn !py-1.5 !text-xs" onClick={() => setArchOpen(true)}><span className="sm:hidden">Help</span><span className="hidden sm:inline">How it works</span></button>
             </div>
           </div>
         </header>
-        <main className="flex-1 max-w-[1500px] w-full mx-auto px-3 md:px-5 py-4 md:py-5">{children}</main>
-        <footer className="border-t border-edge py-3 px-3 text-center text-[11px] text-muted">
-          RitualLens — privacy-first process intelligence · raw PII never leaves the device · synthetic demo tenant
+        <main id="main-content" tabIndex={-1} className="flex-1 max-w-[1500px] w-full mx-auto px-3 md:px-5 py-4 md:py-5 pb-24 md:pb-5">{children}</main>
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-edge bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]" aria-label="Primary navigation">
+          <div className="grid grid-cols-4 max-w-[520px] mx-auto">
+            {NAV.map((n) => {
+              const active = pathname.startsWith(n.href);
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`min-h-[56px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? "text-telemetry" : "text-muted"}`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-telemetry" : "bg-edge"}`} aria-hidden="true" />
+                  {n.label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+        <footer className="hidden md:block border-t border-edge py-3 px-3 text-center text-[11px] text-muted">
+          RitualLens shows how work really happens. Sensitive text stays on the device. This workspace uses synthetic demo data.
         </footer>
       </div>
       {archOpen && <ArchitectureDrawer onClose={() => setArchOpen(false)} />}
       {settingsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center" onClick={() => setSettingsOpen(false)}>
-          <div className="panel p-5 w-[420px]" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-semibold mb-1">Bring your own OpenRouter key</h3>
-            <p className="text-xs text-muted mb-3">
-              Optional. Sent only as an <code className="font-mono">x-openrouter-key</code> header with synthesis requests — never logged, never persisted server-side.
-            </p>
-            <input
-              type="password"
-              value={byokKey}
-              onChange={(e) => setByokKey(e.target.value)}
-              placeholder="sk-or-…"
-              className="w-full bg-obsidian border border-edge rounded-md px-3 py-2 text-sm font-mono outline-none focus:border-telemetry"
-            />
-            <div className="flex justify-end gap-2 mt-4">
-              <button className="btn" onClick={() => { setByokKey(""); setSettingsOpen(false); }}>Clear</button>
-              <button className="btn btn-primary" onClick={() => setSettingsOpen(false)}>Done</button>
-            </div>
+        <AccessibleDialog
+          onClose={() => setSettingsOpen(false)}
+          labelledBy="ai-key-dialog-title"
+          panelClassName="panel p-5 w-[min(420px,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        >
+          <h3 id="ai-key-dialog-title" className="font-semibold mb-1">Use your own AI key (advanced)</h3>
+          <p className="text-xs text-muted mb-3">
+            Optional. Use this only if you want AI-written guides and captions billed to your own AI provider. The key stays in this browser tab, is sent only with those requests, and is not saved on the server.
+          </p>
+          <label htmlFor="openrouter-key" className="block text-[11px] font-medium text-muted mb-1.5">AI provider key</label>
+          <input
+            id="openrouter-key"
+            type="password"
+            value={byokKey}
+            onChange={(e) => setByokKey(e.target.value)}
+            placeholder="sk-or-…"
+            className="w-full min-h-11 bg-obsidian border border-edge rounded-md px-3 py-2 text-sm font-mono focus:border-telemetry"
+          />
+          <div className="flex justify-end gap-2 mt-4">
+            <button className="btn" onClick={() => { setByokKey(""); setSettingsOpen(false); }}>Clear</button>
+            <button className="btn btn-primary" onClick={() => setSettingsOpen(false)}>Done</button>
           </div>
-        </div>
+        </AccessibleDialog>
       )}
     </ByokContext.Provider>
   );
