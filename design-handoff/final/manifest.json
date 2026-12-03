@@ -1,0 +1,158 @@
+[
+  {
+    "slug": "capture-ready",
+    "title": "Capture \u2014 ready",
+    "sourceId": "4f3c9bb127934061be54e0265696462b",
+    "sourceTitle": "Capture - RitualLens"
+  },
+  {
+    "slug": "capture-running",
+    "title": "Capture \u2014 running",
+    "sourceId": "04d31e661b4f45d59dd7311d920a5a76",
+    "sourceTitle": "Capture - Demo Running"
+  },
+  {
+    "slug": "capture-privacy",
+    "title": "Capture \u2014 privacy review",
+    "sourceId": "28b03571956846d09440d16e61df0ff1",
+    "sourceTitle": "Capture - Privacy Review"
+  },
+  {
+    "slug": "capture-saving-pending",
+    "title": "Capture \u2014 saving pending",
+    "sourceId": "f66a9edc7898480293ef356b5714beb3",
+    "sourceTitle": "Capture - Saving Pending"
+  },
+  {
+    "slug": "capture-save-success",
+    "title": "Capture \u2014 save success",
+    "sourceId": "92fae1a0b2f64970b22862ac2b417bcd",
+    "sourceTitle": "Capture - Save Success"
+  },
+  {
+    "slug": "capture-saving-failed",
+    "title": "Capture \u2014 save uncertainty",
+    "sourceId": "28a248cf0207490ca372c3c7a37e690e",
+    "sourceTitle": "Capture - Saving Failed"
+  },
+  {
+    "slug": "capture-paused",
+    "title": "Capture \u2014 paused",
+    "sourceId": "6718c93daf1d4c6e9c2bf496262d39c5",
+    "sourceTitle": "Capture - Demo Paused"
+  },
+  {
+    "slug": "capture-import-error",
+    "title": "Capture \u2014 import error",
+    "sourceId": "a0a495caba3441118b94fd1681d4f9e0",
+    "sourceTitle": "Capture - Import Error"
+  },
+  {
+    "slug": "workflows-empty",
+    "title": "Workflows \u2014 empty",
+    "sourceId": "89bb0c676d0949f4aff5b2b0f6729d14",
+    "sourceTitle": "Workflows - Empty State"
+  },
+  {
+    "slug": "workflows-loading",
+    "title": "Workflows \u2014 loading",
+    "sourceId": "5a3b42502cb843c1992bdf6572174c50",
+    "sourceTitle": "Workflows - Loading"
+  },
+  {
+    "slug": "workflows-load-failed",
+    "title": "Workflows \u2014 load failure",
+    "sourceId": "ca11092064af41f49dc2a05916504304",
+    "sourceTitle": "Workflows - Load Failed"
+  },
+  {
+    "slug": "workflows-populated",
+    "title": "Workflows \u2014 populated",
+    "sourceId": "80b1800d0d13454a89dffb06382c2154",
+    "sourceTitle": "Workflows - RitualLens"
+  },
+  {
+    "slug": "automation-plan",
+    "title": "Automation plan",
+    "sourceId": "854cd21c8ffd42429a070b8d4a57446a",
+    "sourceTitle": "Automation Plan - RitualLens"
+  },
+  {
+    "slug": "stitching-comparison",
+    "title": "Stitching \u2014 comparison",
+    "sourceId": "6417b699f6ff4196b3bc49ba3ccb64de",
+    "sourceTitle": "Stitching - RitualLens"
+  },
+  {
+    "slug": "stitching-running",
+    "title": "Stitching \u2014 running",
+    "sourceId": "0b48b2dea3e34a758cb93a8d8577c6ec",
+    "sourceTitle": "Stitching - Comparison Running"
+  },
+  {
+    "slug": "stitching-failed",
+    "title": "Stitching \u2014 comparison failed",
+    "sourceId": "988157c351e84a0fbf5bd80c32d6f237",
+    "sourceTitle": "Stitching - Comparison Failed"
+  },
+  {
+    "slug": "quality-unrun",
+    "title": "Quality \u2014 unrun",
+    "sourceId": "006411e819a64023bd2788f7af929bb8",
+    "sourceTitle": "Quality - RitualLens"
+  },
+  {
+    "slug": "quality-running",
+    "title": "Quality \u2014 running",
+    "sourceId": "503aadf6f0664dae959c7af653383a15",
+    "sourceTitle": "Quality - Check Running"
+  },
+  {
+    "slug": "quality-pass",
+    "title": "Quality \u2014 passing saved benchmark",
+    "sourceId": "626d9d524b864718bb4a1fe70f7c645c",
+    "sourceTitle": "Quality - Saved Benchmark Results"
+  },
+  {
+    "slug": "quality-regression",
+    "title": "Quality \u2014 regression failed",
+    "sourceId": "d4e5932f41054f0babe8ab8fd0f3f002",
+    "sourceTitle": "Quality - Regression Failed"
+  },
+  {
+    "slug": "quality-load-failed",
+    "title": "Quality \u2014 results load failure",
+    "sourceId": "95ac5ed75785470c85e85ed3637c2b01",
+    "sourceTitle": "Quality - Results Load Failed"
+  },
+  {
+    "slug": "stitching-settings-expanded",
+    "title": "Stitching \u2014 comparison settings expanded",
+    "sourceId": "derived:stitching-comparison",
+    "sourceTitle": "RitualLens \u2014 Stitching \u2014 Comparison settings"
+  },
+  {
+    "slug": "stitching-sql-expanded",
+    "title": "Stitching \u2014 example SQL expanded",
+    "sourceId": "derived:stitching-comparison",
+    "sourceTitle": "RitualLens \u2014 Stitching \u2014 Example SQL"
+  },
+  {
+    "slug": "quality-technical-expanded",
+    "title": "Quality \u2014 technical metrics expanded",
+    "sourceId": "derived:quality-pass",
+    "sourceTitle": "Quality technical metrics expanded"
+  },
+  {
+    "slug": "quality-run-history-expanded",
+    "title": "Quality \u2014 run history expanded",
+    "sourceId": "derived:quality-pass",
+    "sourceTitle": "Quality run history expanded"
+  },
+  {
+    "slug": "help-dialog-open",
+    "title": "Global \u2014 Help dialog open",
+    "sourceId": "derived:capture-ready",
+    "sourceTitle": "Help dialog open"
+  }
+]

@@ -1,0 +1,2939 @@
+[
+  {
+    "screen": "Capture — ready",
+    "slug": "capture-ready",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run 12-second demo",
+        "bottom": 266,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — ready",
+    "slug": "capture-ready",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run 12-second demo",
+        "bottom": 266,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — ready",
+    "slug": "capture-ready",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run 12-second demo",
+        "bottom": 266,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — running",
+    "slug": "capture-running",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "pause Pause demo",
+        "bottom": 196,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — running",
+    "slug": "capture-running",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "pause Pause demo",
+        "bottom": 196,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — running",
+    "slug": "capture-running",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "pause Pause demo",
+        "bottom": 196,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — privacy review",
+    "slug": "capture-privacy",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Save sample and view workflow",
+        "bottom": 164,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — privacy review",
+    "slug": "capture-privacy",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Save sample and view workflow",
+        "bottom": 164,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — privacy review",
+    "slug": "capture-privacy",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Save sample and view workflow",
+        "bottom": 164,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — saving pending",
+    "slug": "capture-saving-pending",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — saving pending",
+    "slug": "capture-saving-pending",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — saving pending",
+    "slug": "capture-saving-pending",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — save success",
+    "slug": "capture-save-success",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Sample saved",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "View workflow",
+        "bottom": 569,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — save success",
+    "slug": "capture-save-success",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Sample saved",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "View workflow",
+        "bottom": 519,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — save success",
+    "slug": "capture-save-success",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Sample saved",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "View workflow",
+        "bottom": 503,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — save uncertainty",
+    "slug": "capture-saving-failed",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refreshRetry saving",
+        "bottom": 347,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — save uncertainty",
+    "slug": "capture-saving-failed",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refreshRetry saving",
+        "bottom": 347,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — save uncertainty",
+    "slug": "capture-saving-failed",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Review what will be sent",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refreshRetry saving",
+        "bottom": 347,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — paused",
+    "slug": "capture-paused",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "play_arrow Resume demo",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — paused",
+    "slug": "capture-paused",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "play_arrow Resume demo",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — paused",
+    "slug": "capture-paused",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "play_arrow Resume demo",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — import error",
+    "slug": "capture-import-error",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Choose another file",
+        "bottom": 338,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — import error",
+    "slug": "capture-import-error",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Choose another file",
+        "bottom": 338,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Capture — import error",
+    "slug": "capture-import-error",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Choose another file",
+        "bottom": 338,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — empty",
+    "slug": "workflows-empty",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Run invoice demo",
+        "bottom": 347,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — empty",
+    "slug": "workflows-empty",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Run invoice demo",
+        "bottom": 347,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — empty",
+    "slug": "workflows-empty",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Run invoice demo",
+        "bottom": 347,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — loading",
+    "slug": "workflows-loading",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — loading",
+    "slug": "workflows-loading",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — loading",
+    "slug": "workflows-loading",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — load failure",
+    "slug": "workflows-load-failed",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Try loading again",
+        "bottom": 434,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — load failure",
+    "slug": "workflows-load-failed",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Try loading again",
+        "bottom": 384,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — load failure",
+    "slug": "workflows-load-failed",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Workflows",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Try loading again",
+        "bottom": 368,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — populated",
+    "slug": "workflows-populated",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Invoice reconciliation",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Review automation plan",
+        "bottom": 576,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — populated",
+    "slug": "workflows-populated",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Invoice reconciliation",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Review automation plan",
+        "bottom": 1014,
+        "inFirstViewport": false
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Workflows — populated",
+    "slug": "workflows-populated",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Invoice reconciliation",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Review automation plan",
+        "bottom": 1138,
+        "inFirstViewport": false
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Automation plan",
+    "slug": "automation-plan",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Invoice automation plan",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "download Download draft plan",
+        "bottom": 905,
+        "inFirstViewport": false
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Automation plan",
+    "slug": "automation-plan",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Invoice automation plan",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "download Download draft plan",
+        "bottom": 905,
+        "inFirstViewport": false
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Automation plan",
+    "slug": "automation-plan",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Invoice automation plan",
+    "activeNav": [
+      "Workflows"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "download Download draft plan",
+        "bottom": 981,
+        "inFirstViewport": false
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison",
+    "slug": "stitching-comparison",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison",
+    "slug": "stitching-comparison",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison",
+    "slug": "stitching-comparison",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — running",
+    "slug": "stitching-running",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — running",
+    "slug": "stitching-running",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — running",
+    "slug": "stitching-running",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison failed",
+    "slug": "stitching-failed",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refresh Retry comparison",
+        "bottom": 281,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 2,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison failed",
+    "slug": "stitching-failed",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refresh Retry comparison",
+        "bottom": 281,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 2,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison failed",
+    "slug": "stitching-failed",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refresh Retry comparison",
+        "bottom": 349,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 2,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — unrun",
+    "slug": "quality-unrun",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Run quality check",
+        "bottom": 262,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — unrun",
+    "slug": "quality-unrun",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Run quality check",
+        "bottom": 262,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — unrun",
+    "slug": "quality-unrun",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Run quality check",
+        "bottom": 262,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — running",
+    "slug": "quality-running",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — running",
+    "slug": "quality-running",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — running",
+    "slug": "quality-running",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — passing saved benchmark",
+    "slug": "quality-pass",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — passing saved benchmark",
+    "slug": "quality-pass",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — passing saved benchmark",
+    "slug": "quality-pass",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — regression failed",
+    "slug": "quality-regression",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refresh Run a new check",
+        "bottom": 180,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — regression failed",
+    "slug": "quality-regression",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refresh Run a new check",
+        "bottom": 180,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — regression failed",
+    "slug": "quality-regression",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "refresh Run a new check",
+        "bottom": 208,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — results load failure",
+    "slug": "quality-load-failed",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Try loading results again",
+        "bottom": 251,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — results load failure",
+    "slug": "quality-load-failed",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Try loading results again",
+        "bottom": 251,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — results load failure",
+    "slug": "quality-load-failed",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "Skip to content",
+        "bottom": -32,
+        "inFirstViewport": true
+      },
+      {
+        "text": "Try loading results again",
+        "bottom": 251,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison settings expanded",
+    "slug": "stitching-settings-expanded",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": true,
+      "afterFirst": false,
+      "afterSecond": true
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison settings expanded",
+    "slug": "stitching-settings-expanded",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": true,
+      "afterFirst": false,
+      "afterSecond": true
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — comparison settings expanded",
+    "slug": "stitching-settings-expanded",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": true,
+      "afterFirst": false,
+      "afterSecond": true
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — example SQL expanded",
+    "slug": "stitching-sql-expanded",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — example SQL expanded",
+    "slug": "stitching-sql-expanded",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Stitching — example SQL expanded",
+    "slug": "stitching-sql-expanded",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Compare workflow grouping",
+    "activeNav": [
+      "Stitching"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "compare_arrows Compare methods",
+        "bottom": 246,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — technical metrics expanded",
+    "slug": "quality-technical-expanded",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": true,
+      "afterFirst": false,
+      "afterSecond": true
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — technical metrics expanded",
+    "slug": "quality-technical-expanded",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": true,
+      "afterFirst": false,
+      "afterSecond": true
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — technical metrics expanded",
+    "slug": "quality-technical-expanded",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": true,
+      "afterFirst": false,
+      "afterSecond": true
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — run history expanded",
+    "slug": "quality-run-history-expanded",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — run history expanded",
+    "slug": "quality-run-history-expanded",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Quality — run history expanded",
+    "slug": "quality-run-history-expanded",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Check workflow quality",
+    "activeNav": [
+      "Quality"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run a new check",
+        "bottom": 148,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "pass",
+      "initiallyOpen": false,
+      "afterFirst": true,
+      "afterSecond": false
+    },
+    "errors": []
+  },
+  {
+    "screen": "Global — Help dialog open",
+    "slug": "help-dialog-open",
+    "width": 1440,
+    "height": 900,
+    "documentWidth": 1440,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run 12-second demo",
+        "bottom": 266,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Global — Help dialog open",
+    "slug": "help-dialog-open",
+    "width": 1280,
+    "height": 800,
+    "documentWidth": 1280,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run 12-second demo",
+        "bottom": 266,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  },
+  {
+    "screen": "Global — Help dialog open",
+    "slug": "help-dialog-open",
+    "width": 1024,
+    "height": 768,
+    "documentWidth": 1024,
+    "overflow": false,
+    "title": "Capture a safe sample",
+    "activeNav": [
+      "Capture"
+    ],
+    "placeholderLinks": [],
+    "unnamedControls": [],
+    "shortControls": [],
+    "skipLink": true,
+    "primaryActions": [
+      {
+        "text": "play_arrow Run 12-second demo",
+        "bottom": 266,
+        "inFirstViewport": true
+      }
+    ],
+    "detailsCount": 0,
+    "helpControl": true,
+    "interaction": {
+      "helpModal": "pass",
+      "opened": true,
+      "activeInside": true,
+      "closed": true,
+      "focusReturned": true
+    },
+    "disclosure": {
+      "status": "not-present"
+    },
+    "errors": []
+  }
+]

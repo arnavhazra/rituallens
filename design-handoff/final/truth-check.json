@@ -1,0 +1,183 @@
+{
+  "total": 35,
+  "passed": 35,
+  "failed": 0,
+  "checks": [
+    {
+      "id": "coverage-26-screens",
+      "slug": "batch",
+      "pass": true,
+      "detail": "manifest contains 26 screens"
+    },
+    {
+      "id": "capture-ready-title",
+      "slug": "capture-ready",
+      "pass": true
+    },
+    {
+      "id": "capture-ready-primary",
+      "slug": "capture-ready",
+      "pass": true
+    },
+    {
+      "id": "capture-ready-demo-sequence",
+      "slug": "capture-ready",
+      "pass": true
+    },
+    {
+      "id": "capture-ready-invoice",
+      "slug": "capture-ready",
+      "pass": true
+    },
+    {
+      "id": "capture-running-progress",
+      "slug": "capture-running",
+      "pass": true
+    },
+    {
+      "id": "capture-running-synthetic",
+      "slug": "capture-running",
+      "pass": true
+    },
+    {
+      "id": "capture-running-controls",
+      "slug": "capture-running",
+      "pass": true
+    },
+    {
+      "id": "capture-privacy-count",
+      "slug": "capture-privacy",
+      "pass": true
+    },
+    {
+      "id": "capture-privacy-tokens-simplified",
+      "slug": "capture-privacy",
+      "pass": true
+    },
+    {
+      "id": "capture-privacy-no-plaintext-outbound",
+      "slug": "capture-privacy",
+      "pass": true
+    },
+    {
+      "id": "capture-pending-uncertainty-free",
+      "slug": "capture-saving-pending",
+      "pass": true
+    },
+    {
+      "id": "capture-success-confirmed",
+      "slug": "capture-save-success",
+      "pass": true
+    },
+    {
+      "id": "capture-failure-honest",
+      "slug": "capture-saving-failed",
+      "pass": true
+    },
+    {
+      "id": "capture-paused-controls",
+      "slug": "capture-paused",
+      "pass": true
+    },
+    {
+      "id": "capture-import-error-recovery",
+      "slug": "capture-import-error",
+      "pass": true
+    },
+    {
+      "id": "workflows-empty-next-step",
+      "slug": "workflows-empty",
+      "pass": true
+    },
+    {
+      "id": "workflows-loading-honest",
+      "slug": "workflows-loading",
+      "pass": true
+    },
+    {
+      "id": "workflows-load-failure-retry",
+      "slug": "workflows-load-failed",
+      "pass": true
+    },
+    {
+      "id": "workflows-truthful-stats",
+      "slug": "workflows-populated",
+      "pass": true
+    },
+    {
+      "id": "workflows-no-invented-side-counts",
+      "slug": "workflows-populated",
+      "pass": true
+    },
+    {
+      "id": "automation-human-approval",
+      "slug": "automation-plan",
+      "pass": true
+    },
+    {
+      "id": "automation-no-execution",
+      "slug": "automation-plan",
+      "pass": true
+    },
+    {
+      "id": "automation-estimate",
+      "slug": "automation-plan",
+      "pass": true
+    },
+    {
+      "id": "stitching-human-terms",
+      "slug": "stitching-comparison",
+      "pass": true
+    },
+    {
+      "id": "stitching-synthetic-caveat",
+      "slug": "stitching-comparison",
+      "pass": true
+    },
+    {
+      "id": "stitching-failed-stale",
+      "slug": "stitching-failed",
+      "pass": true
+    },
+    {
+      "id": "quality-unrun-pending",
+      "slug": "quality-unrun",
+      "pass": true
+    },
+    {
+      "id": "quality-pass-exact-benchmark",
+      "slug": "quality-pass",
+      "pass": true
+    },
+    {
+      "id": "quality-pass-scope",
+      "slug": "quality-pass",
+      "pass": true
+    },
+    {
+      "id": "quality-regression-labeled",
+      "slug": "quality-regression",
+      "pass": true
+    },
+    {
+      "id": "quality-load-failed-no-fake-results",
+      "slug": "quality-load-failed",
+      "pass": true
+    },
+    {
+      "id": "expanded-sql-example",
+      "slug": "stitching-sql-expanded",
+      "pass": true
+    },
+    {
+      "id": "quality-technical-expanded-copy",
+      "slug": "quality-technical-expanded",
+      "pass": true
+    },
+    {
+      "id": "batch-no-forbidden-copy",
+      "slug": "batch",
+      "pass": true
+    }
+  ]
+}
