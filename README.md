@@ -21,9 +21,9 @@ pnpm eval:ci
 
 ## Reproducible numbers
 
-- `22` Vitest cases: `pnpm test`
-- `0.87` hybrid BCubed F1: `pnpm eval:ci`
-- `+0.19` lift over the naive baseline: `pnpm eval:ci`
+- `22` test cases across Vitest and Playwright: `pnpm test` plus `pnpm smoke -- --list`
+- `0.909` minimum hybrid BCubed F1 in the current fixture run: `pnpm eval:ci`
+- `+0.275` minimum lift over the naive baseline: `pnpm eval:ci`
 
 
 ---
