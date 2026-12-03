@@ -1,0 +1,62 @@
+{
+  "name": "rituallens",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:setup": "tsx scripts/db-setup.ts",
+    "seed": "tsx scripts/seed.ts",
+    "eval:ci": "tsx scripts/eval-ci.ts",
+    "warm:llm-cache": "tsx scripts/warm-llm-cache.mts",
+    "smoke": "playwright test"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^1.1.4",
+    "@huggingface/transformers": "^3.3.1",
+    "@neondatabase/serverless": "^0.10.4",
+    "@xyflow/react": "^12.3.6",
+    "next": "^15.3.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "recharts": "^2.15.3",
+    "zod": "^3.25.67"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@next/eslint-plugin-next": "^16.4.6",
+    "@playwright/test": "^1.53.0",
+    "@tailwindcss/postcss": "^4.1.10",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "autoprefixer": "^10.4.21",
+    "dotenv": "^18.0.10",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "pg": "^8.23.1",
+    "postcss": "^8.5.4",
+    "tailwindcss": "^4.1.10",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.3"
+  },
+  "pnpm": {
+    "ignoredBuiltDependencies": [
+      "esbuild",
+      "sharp",
+      "onnxruntime-node",
+      "protobufjs"
+    ]
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

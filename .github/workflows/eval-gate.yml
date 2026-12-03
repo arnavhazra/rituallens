@@ -1,0 +1,58 @@
+name: eval-gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rituallens
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rituallens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: prime embedding model cache
+        run: npx tsx scripts/prime-embeddings.mts
+        timeout-minutes: 10
+        env:
+          HF_HUB_DISABLE_XET: "1"
+      - name: provision schema + seed deterministic chaos corpora
+        run: pnpm db:setup && pnpm seed
+        timeout-minutes: 30
+        env:
+          HF_HUB_DISABLE_XET: "1"
+
+      - name: regression gate
+        run: pnpm eval:ci
+        timeout-minutes: 25
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-scorecard
+          path: tmp/eval-scorecard.md
