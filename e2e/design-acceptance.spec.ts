@@ -175,6 +175,14 @@ test("help modal opens, traps focus, closes on Escape, and returns focus", async
   await page.keyboard.press("Shift+Tab");
   const focusedInside = await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null);
   expect(focusedInside).toBeTruthy();
+  await dialog.getByRole("button", { name: "Advanced connection settings" }).click();
+  const keyInput = dialog.getByLabel("Bring your own OpenRouter key");
+  await keyInput.fill("sk-or-test");
+  await expect(keyInput).toBeFocused();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await dialog.getByRole("button", { name: "How RitualLens works in detail" }).click();
+  const dialogBox = await dialog.boundingBox();
+  expect(dialogBox?.height ?? 1000).toBeLessThanOrEqual(720);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(help).toBeFocused();
@@ -207,6 +215,40 @@ test("capture run pause resume stop review save success and privacy boundary cop
   await expect(page.getByText("Saving cleaned sample…")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sample saved", exact: true })).toBeVisible();
   await expect(page.getByText("The server confirmed the save.")).toBeVisible();
+});
+
+test("valid sample import is scrubbed locally and confirms server save", async ({ page }) => {
+  let outbound = "";
+  await page.route("**/api/ingest/events", async (route) => {
+    outbound = route.request().postData() ?? "";
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ accepted: 1, embedding: { auto_embedded: 1 }, sessions_reconstructed: 1, matched_rituals: [] }) });
+  });
+  await page.goto("/agent");
+  const event = {
+    actor_id: "import.probe",
+    ts: new Date().toISOString(),
+    app_name: "Slack",
+    app_bundle_id: "com.tinyspeck.slackmacgap",
+    ax_role: "AXTextArea",
+    ax_path: "/window[0]",
+    url_domain: "app.slack.com",
+    window_title_redacted: "customer shared ssn 123-45-6789",
+    event_type: "keystroke_burst",
+    ui_element_hint: "approval note includes INV-3197 and ssn 123-45-6789",
+    visual_caption: null,
+    idle_ms: 0,
+    keyframe_diff_pct: null,
+    pii_entities_stripped: [],
+    entity_anchor_hash: null,
+    embedding: [0.1],
+    embedding_model: "stale-imported-model",
+    canonical_action: "probe",
+  };
+  await page.getByLabel("Choose sample demo activity file").setInputFiles({ name: "sample.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify([event])) });
+  await expect(page.getByRole("heading", { name: "Sample saved", exact: true })).toBeVisible();
+  expect(outbound).not.toContain("123-45-6789");
+  expect(outbound).toContain("<SSN_");
+  expect(outbound).not.toContain("stale-imported-model");
 });
 
 test("capture save failure is uncertain and import failure recovers honestly", async ({ page }) => {
@@ -321,6 +363,9 @@ test("quality pass unrun running regression and load-failure states are honest",
   await page.goto("/evals");
   await expect(page.getByText("No check run for this selection")).toBeVisible();
   await expect(page.getByRole("button", { name: "Run quality check" })).toBeVisible();
+  await page.getByRole("button", { name: "Technical metrics" }).click();
+  await expect(page.getByLabel(/inactivity gap/)).toBeVisible();
+  await expect(page.getByLabel(/context-aware stitch threshold/)).toBeVisible();
 
   mode = "running";
   await page.goto("/evals");
