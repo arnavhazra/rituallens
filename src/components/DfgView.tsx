@@ -94,7 +94,7 @@ function edgesForMode(payload: DfgPayload, mode: GraphMode) {
   return payload.edges.filter((e) => {
     if (mode === "all") return true;
     if (mode === "golden") return e.kind === "golden";
-    if (mode === "exception") return e.kind !== "shadow";
+    if (mode === "exception") return e.kind !== "golden";
     return e.kind !== "golden";
   });
 }

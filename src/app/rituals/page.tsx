@@ -78,6 +78,36 @@ function shortWorkflowName(cluster: Cluster): string {
   return cluster.name;
 }
 
+function goldenPathActions(dfg: DfgPayload, limit = 5): string[] {
+  const golden = dfg.edges.filter((edge) => edge.kind === "golden");
+  if (golden.length === 0) return [];
+  const byId = new Map(dfg.nodes.map((node) => [node.id, node]));
+  const incoming = new Set(golden.map((edge) => edge.target));
+  const outgoing = new Set(golden.map((edge) => edge.source));
+  const starts = dfg.nodes
+    .filter((node) => outgoing.has(node.id) && !incoming.has(node.id))
+    .sort((a, b) => b.frequency - a.frequency);
+  let best: string[] = [];
+  for (const start of starts.length > 0 ? starts : dfg.nodes.filter((node) => node.id === golden[0].source)) {
+    const path: string[] = [];
+    const seen = new Set<string>();
+    let current = start.id;
+    while (!seen.has(current) && path.length < limit) {
+      seen.add(current);
+      const node = byId.get(current);
+      if (!node) break;
+      path.push(node.action);
+      const next = golden
+        .filter((edge) => edge.source === current && !seen.has(edge.target))
+        .sort((a, b) => b.count - a.count)[0];
+      if (!next) break;
+      current = next.target;
+    }
+    if (path.length > best.length) best = path;
+  }
+  return best;
+}
+
 export default function RitualsPage() {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [loading, setLoading] = useState(true);
@@ -276,6 +306,9 @@ export default function RitualsPage() {
   }
 
   if (planOpen && selected) {
+    const isInvoicePlan = selected.ritual_key === "ap-3way-invoice";
+    const hitlGates = selected.blueprint?.human_in_the_loop_gates ?? [];
+    const rollback = selected.blueprint?.rollback_strategy ?? "No rollback strategy is recorded for this draft.";
     return (
       <div>
         <nav aria-label="Breadcrumb" className="mb-5 text-sm text-muted">
@@ -285,7 +318,7 @@ export default function RitualsPage() {
           <span className="mx-2">/</span>
           <span className="text-ink">Automation plan</span>
         </nav>
-        <PageHeader title="Invoice automation plan" />
+        <PageHeader title={isInvoicePlan ? "Invoice automation plan" : `${shortWorkflowName(selected)} automation plan`} />
         <Panel className="overflow-hidden">
           <table className="w-full text-sm">
             <thead>
@@ -323,9 +356,13 @@ export default function RitualsPage() {
           <Panel className="p-5">
             <h2 className="flex items-center gap-2 text-base font-semibold text-ink"><Icon name="shield" className="text-bottleneck" /> Guardrails</h2>
             <ul className="mt-4 list-disc space-y-3 pl-6 text-sm leading-relaxed text-muted">
-              <li>Human review required for bills above $50k, any variance beyond tolerance, and first bill from a new vendor.</li>
-              <li>Exchange rates older than 24 hours block calculation.</li>
-              <li>Rollback: reverse approval within the open accounting period; journal entries are not yet posted.</li>
+              {isInvoicePlan ? (
+                <li>Human review required for bills above $50k, any variance beyond tolerance, and first bill from a new vendor.</li>
+              ) : (
+                hitlGates.map((gate) => <li key={gate}>Human review required for {gate.charAt(0).toLowerCase() + gate.slice(1)}.</li>)
+              )}
+              {isInvoicePlan && <li>Exchange rates older than 24 hours block calculation.</li>}
+              <li>Rollback: {rollback}</li>
             </ul>
           </Panel>
           <Panel className="p-5">
@@ -335,8 +372,8 @@ export default function RitualsPage() {
             </p>
             <Disclosure title="View assumptions" className="mt-4">
               <div className="space-y-2 text-sm leading-relaxed text-muted">
-                <p>Based on {selected.session_count} synthetic observed sessions and the time spent in the spreadsheet detour.</p>
-                <p>Assumes read-only source access and a current exchange-rate feed. Final approval remains with a person.</p>
+                <p>Based on {selected.session_count} synthetic observed sessions{isInvoicePlan ? " and the time spent in the spreadsheet detour" : " and the manual effort in the observed workflow"}.</p>
+                <p>{isInvoicePlan ? "Assumes read-only source access and a current exchange-rate feed. " : "Assumes read-only source access where the draft uses deterministic queries. "}Final approval remains with a person.</p>
                 <p>{selected.sop?.roi.assumptions}</p>
               </div>
             </Disclosure>
@@ -543,8 +580,9 @@ export default function RitualsPage() {
 function SimplifiedProcessMap({ selected, mode, onInspect }: { selected: Cluster; mode: GraphMode; onInspect: (node: DfgNode) => void }) {
   const isInvoice = selected.ritual_key === "ap-3way-invoice";
   const byAction = new Map(selected.dfg.nodes.map((node) => [node.action, node]));
-  const mainActions = isInvoice ? AP_MAIN : selected.dfg.nodes.filter((node) => !node.action.startsWith("fx_") && !/slack|email/.test(node.action)).slice(0, 5).map((node) => node.action);
-  const detourActions = isInvoice ? AP_DETOUR : selected.dfg.nodes.filter((node) => node.action.startsWith("fx_") || selected.dfg.edges.some((edge) => edge.kind !== "golden" && (edge.source === node.id || edge.target === node.id))).slice(0, 3).map((node) => node.action);
+  const mainActions = isInvoice ? AP_MAIN : goldenPathActions(selected.dfg);
+  const mainActionSet = new Set(mainActions);
+  const detourActions = isInvoice ? AP_DETOUR : selected.dfg.nodes.filter((node) => !mainActionSet.has(node.action) && !/slack|email/.test(node.action) && selected.dfg.edges.some((edge) => edge.kind !== "golden" && (edge.source === node.id || edge.target === node.id))).slice(0, 3).map((node) => node.action);
   const mainNodes = mainActions.map((action) => byAction.get(action)).filter((node): node is DfgNode => Boolean(node));
   const detourNodes = detourActions.map((action) => byAction.get(action)).filter((node): node is DfgNode => Boolean(node));
   const interruption = selected.dfg.nodes.find((node) => /slack|email/.test(node.action));
