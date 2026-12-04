@@ -167,7 +167,10 @@ const chargebackCluster: typeof invoiceCluster = {
 function bootstrapFixture(clusters = [invoiceCluster], evalRuns: unknown[] = []) {
   return {
     clusters,
-    datasets: [{ id: "dataset-1", name: "AP 3-Way Invoice Reconciliation", kind: "seeded" }],
+    datasets: [
+      { id: "dataset-live", name: "Live Desktop Ingestion", kind: "ingested" },
+      { id: "dataset-1", name: "AP 3-Way Invoice Reconciliation", kind: "seeded" },
+    ],
     evalRuns,
     overview: {
       total_events: 100,
@@ -371,6 +374,7 @@ test("stitching disclosures, labels, live comparison, and stale failure state", 
   });
 
   await page.goto("/pipeline");
+  await expect(page.getByLabel("Example data")).toHaveValue("dataset-1");
   await expect(page.getByText("Time-only").first()).toBeVisible();
   await expect(page.getByText("Context-aware").first()).toBeVisible();
   const settings = page.getByRole("button", { name: "Comparison settings" });

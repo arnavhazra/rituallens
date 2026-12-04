@@ -69,7 +69,10 @@ export default function PipelinePage() {
       .then((r) => r.json())
       .then((j) => {
         setDatasets(j.datasets ?? []);
-        if (j.datasets?.length) setDatasetId((cur) => cur || j.datasets[0].id);
+        if (j.datasets?.length) {
+          const preferred = j.datasets.find((d: Dataset) => d.name === "AP 3-Way Invoice Reconciliation") ?? j.datasets.find((d: Dataset) => d.kind === "seeded") ?? j.datasets[0];
+          setDatasetId((cur) => cur || preferred.id);
+        }
       })
       .catch(() => {});
   }, []);
@@ -140,7 +143,7 @@ export default function PipelinePage() {
       />
 
       <div className="mb-6 flex flex-wrap items-center gap-4">
-        <label htmlFor="dataset" className="text-sm text-muted">Synthetic example data</label>
+        <label htmlFor="dataset" className="text-sm text-muted">Example data</label>
         <select id="dataset" value={datasetId} onChange={(e) => { setDatasetId(e.target.value); setResult(null); setFailure(null); }} className="input min-w-[300px]">
           {datasets.length === 0 && <option value="">Loading datasets…</option>}
           {datasets.map((d) => <option key={d.id} value={d.id}>{d.name}{d.kind === "generated" ? " (generated)" : ""}</option>)}
