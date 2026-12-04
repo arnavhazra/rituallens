@@ -1,6 +1,6 @@
 "use client";
 
-const SECTIONS = [
+export const ARCHITECTURE_SECTIONS = [
   {
     title: "1 · Private capture at the edge",
     body: "Raw desktop content stays on the operator workstation. A deterministic regex/Luhn/IBAN scrubber tokenizes high-risk identifiers in milliseconds, while optional on-device Transformer NER catches names the rules cannot know. Only redacted events, salted entity anchors, and embeddings cross the network.",
@@ -59,7 +59,7 @@ export function ArchitectureDrawer({ onClose }: { onClose: () => void }) {
           <div>ritual clusters → SOPs → ROI → CI-gated eval proof</div>
         </div>
 
-        {SECTIONS.map((s) => (
+        {ARCHITECTURE_SECTIONS.map((s) => (
           <section key={s.title} className="panel !bg-obsidian p-4 mb-3">
             <h3 className="text-[13px] font-semibold text-ink mb-1.5">{s.title}</h3>
             <p className="text-[12.5px] leading-relaxed text-muted">{s.body}</p>
