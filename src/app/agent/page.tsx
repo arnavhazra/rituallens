@@ -445,6 +445,34 @@ export default function AgentPage() {
     URL.revokeObjectURL(a.href);
   }
 
+  function sanitizeImportedRow(row: Record<string, unknown>): Record<string, unknown> {
+    type StoredEntity = SandEvent["pii_entities_stripped"][number];
+    const next: Record<string, unknown> = { ...row };
+    const prior = Array.isArray(row.pii_entities_stripped) ? (row.pii_entities_stripped as StoredEntity[]) : [];
+    const detected: StoredEntity[] = [];
+    for (const field of ["window_title_redacted", "ui_element_hint", "visual_caption"]) {
+      const value = next[field];
+      if (typeof value === "string" && value.length > 0) {
+        const scrubbed = scrubText(value);
+        next[field] = scrubbed.redacted;
+        detected.push(...scrubbed.entities);
+      }
+    }
+    const seen = new Set<string>();
+    const entities = [...prior, ...detected].filter((entity) => {
+      const key = `${entity.type}:${entity.token}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    next.pii_entities_stripped = entities;
+    next.entity_anchor_hash = entities.length > 0 ? entityAnchor(entities) : null;
+    // Imported embeddings describe the pre-scrubbed source text, so they are not safe to reuse.
+    next.embedding = null;
+    next.embedding_model = null;
+    return next;
+  }
+
   async function ingestFile(file: File) {
     const text = await file.text();
     const errors: string[] = [];
@@ -484,17 +512,19 @@ export default function AgentPage() {
         const res = await fetch("/api/ingest/events", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ events: rows }),
+          body: JSON.stringify({ events: rows.map(sanitizeImportedRow) }),
         });
         const json = await res.json();
-        setDragState({
-          rows: rows.length,
-          errors,
-          result: res.ok
-            ? `receipt: accepted ${json.accepted}, rejected ${json.rejected} · auto-embedded ${json.embedding?.auto_embedded ?? 0} · matched: ${json.matched_rituals.join(", ") || "—"}`
-            : `rejected: ${json.error} (${res.status})`,
-        });
-        if (!res.ok) setImportError({ message: `The file was valid JSON/CSV, but the server rejected it: ${json.error ?? res.status}` });
+        const receipt = res.ok
+          ? `receipt: accepted ${json.accepted}, rejected ${json.rejected} · auto-embedded ${json.embedding?.auto_embedded ?? 0} · matched: ${json.matched_rituals.join(", ") || "—"}`
+          : `rejected: ${json.error} (${res.status})`;
+        setDragState({ rows: rows.length, errors, result: receipt });
+        if (res.ok) {
+          setCommitState({ ok: true, text: `accepted ${json.accepted} · auto-embedded ${json.embedding?.auto_embedded ?? 0} server-side · ${json.sessions_reconstructed ?? 0} sessions reconstructed · rituals matched: ${json.matched_rituals.join(", ") || "none yet"}` });
+          setView("success");
+        } else {
+          setImportError({ message: `The file was valid JSON/CSV, but the server rejected it: ${json.error ?? res.status}` });
+        }
       } catch (e) {
         setDragState({ rows: rows.length, errors, result: `upload failed: ${String(e)}` });
         setImportError({ message: "The connection was interrupted before the import could be confirmed.", uncertain: true });
@@ -532,6 +562,7 @@ export default function AgentPage() {
     .map((raw) => pipeline.find((row) => row.raw === raw))
     .filter((row): row is PipelineRow => Boolean(row));
   const reviewRows = canonicalRows.length === canonicalReviewLines.length ? canonicalRows : [...pipeline].reverse().slice(0, 3);
+  const technicalRows = [...pipeline].reverse();
 
   function readableRedaction(raw: string): string {
     const scrubbed = scrubText(raw);
@@ -624,7 +655,7 @@ export default function AgentPage() {
         <Panel className="mt-6 p-5">
           <h2 className="text-base font-semibold text-ink">Privacy receipt</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            Original demo text stayed on this device; cleaned activity with simplified readable tokens such as <span className="text-telemetry">[invoice]</span>, <span className="text-telemetry">[purchase order]</span>, and <span className="text-telemetry">[amount range]</span> was sent after review.
+            Original activity text stayed on this device; cleaned activity with simplified readable tokens such as <span className="text-telemetry">[invoice]</span>, <span className="text-telemetry">[purchase order]</span>, and <span className="text-telemetry">[amount range]</span> was sent after review.
           </p>
           <p className="mt-4 border-t border-edge pt-4 font-mono text-xs leading-relaxed text-muted">{commitState.text}</p>
         </Panel>
@@ -715,7 +746,7 @@ export default function AgentPage() {
         </p>
         <Disclosure title="Technical privacy details" className="mt-6">
           <div className="space-y-3">
-            {reviewRows.map((row, index) => (
+            {technicalRows.map((row, index) => (
               <div key={`technical-${index}`} className="rounded-md border border-edge bg-obsidian p-3 font-mono text-xs leading-relaxed">
                 <div className="text-muted">exact outbound representation</div>
                 <div className="mt-1 break-words text-telemetry">{row.redacted}</div>
