@@ -74,7 +74,8 @@ export function AccessibleDialog({
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`w-full ${widthClass} max-h-[85vh] overflow-y-auto scrollthin rounded-lg border border-edge bg-panel p-6 shadow-2xl outline-none`}
+        className={`w-full ${widthClass} overflow-y-auto scrollthin rounded-lg border border-edge bg-panel p-6 shadow-2xl outline-none`}
+        style={{ maxHeight: "85vh" }}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2 id={labelledBy} className="text-lg font-semibold tracking-tight text-ink">
