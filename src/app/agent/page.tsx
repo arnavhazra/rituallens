@@ -742,7 +742,7 @@ export default function AgentPage() {
           </Panel>
         </section>
         <p className="mt-4 text-sm text-muted">
-          Simplified readable tokens stand in for exact hashed identifiers and amount buckets in the saved technical record. Filtering is checked again before save.
+          The side-by-side comparison is representative; Technical privacy details lists every cleaned action included in the save. Simplified readable tokens stand in for exact hashed identifiers and amount buckets in the saved technical record. Filtering is checked again before save.
         </p>
         <Disclosure title="Technical privacy details" className="mt-6">
           <div className="space-y-3">
