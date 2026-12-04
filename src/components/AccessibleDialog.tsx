@@ -17,6 +17,11 @@ export function AccessibleDialog({
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, []);
 
   useEffect(() => {
     restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -33,7 +38,7 @@ export function AccessibleDialog({
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab" || !dialog) return;
@@ -59,7 +64,7 @@ export function AccessibleDialog({
       document.removeEventListener("keydown", onKeyDown);
       restoreRef.current?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 px-6" role="presentation" onMouseDown={onClose}>
@@ -69,7 +74,7 @@ export function AccessibleDialog({
         aria-modal="true"
         aria-labelledby={labelledBy}
         tabIndex={-1}
-        className={`w-full ${widthClass} rounded-lg border border-edge bg-panel p-6 shadow-2xl outline-none`}
+        className={`w-full ${widthClass} max-h-[calc(100vh-3rem)] overflow-y-auto scrollthin rounded-lg border border-edge bg-panel p-6 shadow-2xl outline-none`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2 id={labelledBy} className="text-lg font-semibold tracking-tight text-ink">
