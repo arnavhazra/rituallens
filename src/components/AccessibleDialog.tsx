@@ -21,7 +21,7 @@ export function AccessibleDialog({
 
   useEffect(() => {
     onCloseRef.current = onClose;
-  }, []);
+  });
 
   useEffect(() => {
     restoreRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
