@@ -21,9 +21,9 @@ test("replay leaks zero raw PII bytes outbound", async ({ page }) => {
   });
 
   await page.goto("/agent");
-  await page.getByText("Replay 12-Sec Interleaved Task").click();
+  await page.getByRole("button", { name: /Run 12-second demo/ }).click();
   // let the full replay run (12s) plus staging flush
   await page.waitForTimeout(14_000);
-  await expect(page.locator("text=/[1-9]\\d* events staged/")).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole("button", { name: "Review privacy" }).first()).toBeEnabled({ timeout: 5000 });
   expect(offenders).toEqual([]);
 });

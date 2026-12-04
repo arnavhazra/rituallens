@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { DfgView, type GraphMode } from "@/components/DfgView";
 import { ProvenanceBadge } from "@/components/ProvenanceBadge";
 import { useByok } from "@/components/Shell";
+import { Badge, Button, Disclosure, Icon, PageHeader, Panel, StatePanel } from "@/components/ui";
 import type { DfgNode, DfgPayload } from "@/engine/types";
 import type { Sop, Blueprint } from "@/engine/schemas";
 
@@ -45,8 +45,42 @@ function formatDwell(ms: number): string {
   return ms >= 60000 ? `${(ms / 60000).toFixed(1)}m` : `${Math.max(1, Math.round(ms / 1000))}s`;
 }
 
+function formatAverage(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.round(seconds % 60);
+  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  queue_open: "Open invoice queue",
+  invoice_open: "Open vendor bill",
+  review_lines: "Match invoice, PO, and receipt lines",
+  copy_total: "Copy invoice total",
+  approve: "Approve bill",
+  fx_paste: "Paste into FX grid",
+  fx_calculate: "Calculate FX variance",
+  fx_copyback: "Copy adjusted amount",
+  slack_interruption: "Slack interruption",
+  slack_reply: "Slack reply",
+};
+
+const AP_MAIN = ["queue_open", "invoice_open", "review_lines", "copy_total", "approve"];
+const AP_DETOUR = ["fx_paste", "fx_calculate", "fx_copyback"];
+
+function actionLabel(action: string, fallback?: string): string {
+  return ACTION_LABELS[action] ?? fallback ?? action.replace(/_/g, " ");
+}
+
+function shortWorkflowName(cluster: Cluster): string {
+  if (cluster.ritual_key === "ap-3way-invoice") return "Invoice reconciliation";
+  if (cluster.ritual_key === "vendor-onboarding-kyc") return "Vendor onboarding";
+  if (cluster.ritual_key === "chargeback-refund-triage") return "Chargeback triage";
+  return cluster.name;
+}
+
 export default function RitualsPage() {
   const [data, setData] = useState<Bootstrap | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mode, setMode] = useState<GraphMode>("all");
@@ -55,11 +89,12 @@ export default function RitualsPage() {
   const [detailTab, setDetailTab] = useState<"sop" | "blueprint">("sop");
   const [graphExpanded, setGraphExpanded] = useState(false);
   const [nodeDetail, setNodeDetail] = useState<DfgNode | null>(null);
-  const [tourOpen, setTourOpen] = useState(false);
-  const router = useRouter();
+  const [planOpen, setPlanOpen] = useState(false);
   const { key: byok } = useByok();
 
   async function load() {
+    setLoading(true);
+    setError(null);
     try {
       const res = await fetch("/api/bootstrap", { cache: "no-store" });
       const json = await res.json();
@@ -68,6 +103,8 @@ export default function RitualsPage() {
       setSelectedId((cur) => cur ?? json.clusters[0]?.id ?? null);
     } catch (e) {
       setError(String(e));
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -78,7 +115,6 @@ export default function RitualsPage() {
       setMatched(m);
       sessionStorage.removeItem("rituallens:matched");
     }
-    setTourOpen(localStorage.getItem("rituallens:guided-tour-dismissed") !== "1");
   }, []);
 
   useEffect(() => {
@@ -89,31 +125,6 @@ export default function RitualsPage() {
   }, [matched, data]);
 
   const selected = useMemo(() => data?.clusters.find((c) => c.id === selectedId) ?? null, [data, selectedId]);
-
-  function dismissTour() {
-    localStorage.setItem("rituallens:guided-tour-dismissed", "1");
-    setTourOpen(false);
-  }
-
-  function startCaptureTour() {
-    sessionStorage.setItem("rituallens:tour:capture", "1");
-    router.push("/agent");
-  }
-
-  function startPipelineTour() {
-    sessionStorage.setItem("rituallens:tour:pipeline", "1");
-    router.push("/pipeline");
-  }
-
-  function startAutomationTour() {
-    setMode("all");
-    setDetailTab("blueprint");
-    setNodeDetail(null);
-    router.push("/rituals");
-    window.setTimeout(() => {
-      document.getElementById("ritual-detail-workspace")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
-  }
 
   async function resynthesize() {
     if (!selected) return;
@@ -180,306 +191,339 @@ export default function RitualsPage() {
     download(`${selected.ritual_key}-blueprint.spec.ts`, selected.blueprint.playwright_scaffold, "text/typescript");
   }
 
-  if (error) {
-    return <div className="panel p-6 text-sm text-pii font-mono">{error}</div>;
+  function downloadDraftPlan() {
+    if (!selected) return;
+    const blueprint = selected.blueprint;
+    const sop = selected.sop;
+    const lines = [
+      `# ${shortWorkflowName(selected)} automation plan`,
+      ``,
+      `Draft proposal only. RitualLens does not execute payments or change connected apps.`,
+      ``,
+      `## Proposed steps`,
+      ...(blueprint?.steps ?? []).map((step) => `${step.order}. ${actionLabel(step.action)} — ${step.input_contract}; ${step.safety_assertion}`),
+      ``,
+      `## Human review required`,
+      ...(blueprint?.human_in_the_loop_gates ?? []).map((gate) => `- ${gate}`),
+      ``,
+      `## Rollback boundary`,
+      blueprint?.rollback_strategy ?? "No rollback strategy is available.",
+      ``,
+      `## Estimate`,
+      `Up to ${selected.weekly_hours_recoverable.toFixed(1)}h/week of manual work could be recovered, based on ${selected.session_count} synthetic observed sessions. Not a guaranteed saving.`,
+      sop?.roi.assumptions ?? "",
+    ];
+    download(`${selected.ritual_key}-draft-automation-plan.md`, lines.filter(Boolean).join("\n"), "text/markdown");
   }
-  if (!data) {
+
+  if (loading && !data) {
     return (
-      <div className="space-y-4" aria-label="loading rituals">
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
-          {Array.from({ length: 7 }).map((_, i) => <div key={i} className="skeleton h-[68px]" />)}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-4">
-          <div className="space-y-2.5">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="skeleton h-[112px]" />)}</div>
-          <div className="skeleton h-[640px]" />
+      <div>
+        <PageHeader title="Workflows" subtitle="Loading saved workflows." />
+        <div className="grid grid-cols-[210px_minmax(0,1fr)] gap-5" aria-label="Loading saved workflows">
+          <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-[62px]" />)}</div>
+          <div className="skeleton h-[430px]" />
         </div>
       </div>
     );
   }
 
-  const ov = data.overview;
-  const strip = [
-    { label: "events processed", value: ov.total_events.toLocaleString() },
-    { label: "active actors", value: String(ov.active_actors) },
-    { label: "discovered rituals", value: String(ov.ritual_count) },
-    { label: "weekly hours recoverable", value: ov.weekly_hours_recoverable.toFixed(1), accent: true },
-    { label: "shadow-IT detours", value: String(ov.shadow_it_count), warn: ov.shadow_it_count > 0 },
-    { label: "avg happy-path ratio", value: `${Math.round(ov.avg_happy_path * 100)}%` },
-    {
-      label: "latest eval gate",
-      value: ov.latest_eval_status
-        ? ov.latest_eval_status.pii_leakage_rate === 0 && ov.latest_eval_status.hybrid_bcubed_f1 >= 0.8
-          ? "PASS"
-          : "FAIL"
-        : "—",
-      pass: ov.latest_eval_status ? ov.latest_eval_status.pii_leakage_rate === 0 && ov.latest_eval_status.hybrid_bcubed_f1 >= 0.8 : undefined,
-    },
-  ];
+  if (error && !data) {
+    return (
+      <div>
+        <PageHeader title="Workflows" />
+        <StatePanel
+          tone="danger"
+          title="Saved workflows did not load"
+          actions={
+            <>
+              <Button variant="primary" onClick={load}>Try loading again</Button>
+              <Link href="/agent" className="btn">Run invoice demo</Link>
+            </>
+          }
+        >
+          RitualLens could not load the saved workflow list. No incomplete data is shown.
+        </StatePanel>
+        <Panel className="mt-5 p-5">
+          <h2 className="text-base font-semibold text-ink">No workflow data shown</h2>
+          <p className="mt-2 text-sm text-muted">Retry loading, or run the invoice demo to create a safe sample.</p>
+        </Panel>
+      </div>
+    );
+  }
+
+  if (!data || data.clusters.length === 0) {
+    return (
+      <div>
+        <PageHeader title="Workflows" />
+        <StatePanel
+          title="No workflows yet"
+          actions={
+            <>
+              <Link href="/agent" className="btn btn-primary">Run invoice demo</Link>
+              <Link href="/agent" className="btn">Import sample demo activity</Link>
+            </>
+          }
+        >
+          Run the invoice demo to turn app activity into a workflow.
+        </StatePanel>
+        <Panel className="mt-5 p-5">
+          <h2 className="text-base font-semibold text-ink">What to expect</h2>
+          <p className="mt-2 text-sm text-muted">12-second replay → Review cleaned activity → Explore invoice workflow</p>
+        </Panel>
+      </div>
+    );
+  }
+
+  if (planOpen && selected) {
+    return (
+      <div>
+        <nav aria-label="Breadcrumb" className="mb-5 text-sm text-muted">
+          <button type="button" className="hover:text-ink" onClick={() => setPlanOpen(false)}>Workflows</button>
+          <span className="mx-2">/</span>
+          <button type="button" className="hover:text-ink" onClick={() => setPlanOpen(false)}>{shortWorkflowName(selected)}</button>
+          <span className="mx-2">/</span>
+          <span className="text-ink">Automation plan</span>
+        </nav>
+        <PageHeader title="Invoice automation plan" />
+        <Panel className="overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-edge text-left text-muted">
+                <th className="px-5 py-4 font-medium">Step</th>
+                <th className="px-5 py-4 font-medium">Proposed approach</th>
+                <th className="px-5 py-4 font-medium">Who decides?</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-edge">
+              {(selected.blueprint?.steps ?? []).map((step) => {
+                const approach = step.action === "queue_open"
+                  ? "Deterministic read-only API/query"
+                  : step.action === "review_lines"
+                    ? "Deterministic read-only matching with ±0.5% or $25 tolerance, whichever is smaller"
+                    : step.action === "fx_calculate"
+                      ? "Computation only; stale exchange rates older than 24 hours block automation"
+                      : step.action === "approve"
+                        ? "Human approval gate"
+                        : step.safety_assertion;
+                return (
+                  <tr key={step.order}>
+                    <td className="px-5 py-4 font-medium text-ink">{actionLabel(step.action)}</td>
+                    <td className="px-5 py-4 text-muted">{approach}</td>
+                    <td className={`px-5 py-4 ${step.kind === "human_approval_gate" ? "font-semibold text-bottleneck" : "text-muted"}`}>
+                      {step.kind === "human_approval_gate" ? <span className="inline-flex items-center gap-2"><Icon name="shield" className="h-4 w-4" /> Person decides</span> : "Proposed automation"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Panel>
+        <div className="mt-5 grid grid-cols-2 gap-5">
+          <Panel className="p-5">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-ink"><Icon name="shield" className="text-bottleneck" /> Guardrails</h2>
+            <ul className="mt-4 list-disc space-y-3 pl-6 text-sm leading-relaxed text-muted">
+              <li>Human review required for bills above $50k, any variance beyond tolerance, and first bill from a new vendor.</li>
+              <li>Exchange rates older than 24 hours block calculation.</li>
+              <li>Rollback: reverse approval within the open accounting period; journal entries are not yet posted.</li>
+            </ul>
+          </Panel>
+          <Panel className="p-5">
+            <h2 className="text-base font-semibold text-ink">Estimate &amp; assumptions</h2>
+            <p className="mt-4 text-sm leading-relaxed text-muted">
+              Estimate: <span className="font-semibold text-ink">up to {selected.weekly_hours_recoverable.toFixed(1)}h/week of manual work could be recovered</span>, based on synthetic observed sessions. Not a guaranteed saving.
+            </p>
+            <Disclosure title="View assumptions" className="mt-4">
+              <div className="space-y-2 text-sm leading-relaxed text-muted">
+                <p>Based on {selected.session_count} synthetic observed sessions and the time spent in the spreadsheet detour.</p>
+                <p>Assumes read-only source access and a current exchange-rate feed. Final approval remains with a person.</p>
+                <p>{selected.sop?.roi.assumptions}</p>
+              </div>
+            </Disclosure>
+          </Panel>
+        </div>
+        <div className="mt-5 rounded-md border border-edge bg-panel px-4 py-3 text-sm text-muted">
+          <span className="inline-flex items-center gap-2"><Icon name="info" className="h-4 w-4" /> This is a proposal. RitualLens does not execute payments or change connected apps.</span>
+        </div>
+        <div className="mt-6 flex gap-3">
+          <Button variant="primary" onClick={downloadDraftPlan}><Icon name="download" /> Download draft plan</Button>
+          <Button onClick={() => setPlanOpen(false)}>Back to workflow</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="text-[12.5px] text-muted leading-relaxed">
-          Privacy-first desktop process discovery — local PII redaction, cross-app thread stitching, and automated SOP synthesis
-        </p>
-        <Link href="/agent" className="text-[12px] font-medium text-telemetry hover:text-cyan-300 transition-colors">
-          Try Live Capture →
-        </Link>
-      </div>
-
-      {tourOpen && (
-        <section className="panel px-4 py-3.5 border-telemetry/25" aria-labelledby="guided-tour-title">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-            <div>
-              <h2 id="guided-tour-title" className="text-[13.5px] font-semibold tracking-tight">
-                How RitualLens Works · 30-Second Guided Tour
-              </h2>
-              <p className="text-[11.5px] text-muted mt-1">
-                Three clicks: capture local telemetry, stitch interrupted work back together, then inspect the automation plan.
-              </p>
-            </div>
-            <button className="btn !px-2.5 !py-1 !text-[10.5px]" onClick={dismissTour} aria-label="Dismiss guided tour">
-              Dismiss
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-            <button className="panel !bg-obsidian px-3.5 py-3 text-left hover:border-telemetry/70 transition-colors" onClick={startCaptureTour}>
-              <span className="block text-[12px] font-semibold text-telemetry">1. Capture &amp; Scrub Locally</span>
-              <span className="block text-[11px] text-muted mt-1 leading-relaxed">Replay a 12-second desktop workflow and watch sensitive text redacted before upload.</span>
-            </button>
-            <button className="panel !bg-obsidian px-3.5 py-3 text-left hover:border-telemetry/70 transition-colors" onClick={startPipelineTour}>
-              <span className="block text-[12px] font-semibold text-telemetry">2. Untangle Distractions</span>
-              <span className="block text-[11px] text-muted mt-1 leading-relaxed">See how Hybrid SQL reconnects Slack interruptions to the invoice work they interrupted.</span>
-            </button>
-            <button className="panel !bg-obsidian px-3.5 py-3 text-left hover:border-telemetry/70 transition-colors" onClick={startAutomationTour}>
-              <span className="block text-[12px] font-semibold text-telemetry">3. Discover &amp; Automate</span>
-              <span className="block text-[11px] text-muted mt-1 leading-relaxed">Open all paths, detours, and the reviewed automation blueprint dry-run.</span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* executive summary strip — every number computed live from Neon */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5">
-        {strip.map((k) => (
-          <div key={k.label} className="panel px-3.5 py-3">
-            <div
-              className={`text-xl font-semibold font-mono tracking-tight ${
-                k.accent ? "text-telemetry" : k.warn ? "text-bottleneck" : k.pass === true ? "text-pass" : k.pass === false ? "text-pii" : ""
-              }`}
-            >
-              {k.value}
-            </div>
-            <div className="text-[10.5px] text-muted mt-0.5 leading-tight">{k.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-4">
-        {/* ranked ritual sidebar */}
-        <div className="space-y-2.5">
-          <div className="text-[11px] font-mono text-muted uppercase tracking-wider px-1">ranked by weekly cost</div>
-          {data.clusters.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => {
-                setSelectedId(c.id);
-                setNodeDetail(null);
-              }}
-              className={`panel w-full text-left px-4 py-3 transition-colors ${
-                selectedId === c.id ? "!border-telemetry/60" : "hover:border-edge/80"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-medium leading-tight">{c.name}</span>
-                {matched === c.ritual_key && <span className="badge badge-cyan !text-[9.5px]">new match</span>}
+    <div>
+      {selected && (
+        <>
+          <PageHeader
+            title={shortWorkflowName(selected)}
+            subtitle={selected.ritual_key === "ap-3way-invoice" ? "Follow the steps, inspect the detour, then review a draft plan." : selected.business_purpose}
+          />
+          <section className="grid grid-cols-[205px_minmax(390px,1fr)_205px] items-start gap-5">
+            <Panel className="p-3">
+              <div className="flex items-center justify-between px-2 pb-3 text-sm">
+                <h2 className="font-semibold text-ink">Workflows</h2>
+                <span className="text-xs text-muted">{data.clusters.length} workflows</span>
               </div>
-              <div className="text-[10.5px] text-muted font-mono mt-1 truncate">
-                {selected?.id === c.id && selected.dfg.nodes.length > 0
-                  ? [...new Set(c.dfg.nodes.flatMap((n) => n.apps))].join(" · ")
-                  : [...new Set(c.dfg.nodes.flatMap((n) => n.apps))].join(" · ")}
+              <div className="space-y-2">
+                {data.clusters.map((cluster) => (
+                  <button
+                    key={cluster.id}
+                    type="button"
+                    onClick={() => { setSelectedId(cluster.id); setNodeDetail(null); }}
+                    className={`min-h-[48px] w-full rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                      selectedId === cluster.id ? "border-telemetry bg-elevated text-ink" : "border-edge bg-obsidian text-muted hover:text-ink"
+                    }`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-medium">{shortWorkflowName(cluster)}</span>
+                      {cluster.ritual_key === "ap-3way-invoice" && <span className="h-2 w-2 rounded-full bg-telemetry" aria-label="Selected invoice workflow" />}
+                    </span>
+                    {cluster.ritual_key === "ap-3way-invoice" && <span className="mt-1 block text-xs text-muted">{cluster.session_count} sessions · {cluster.shadow_it ? "1 detour" : "no detours"}</span>}
+                  </button>
+                ))}
               </div>
-              <div className="flex items-center gap-2.5 mt-2 text-[10.5px] font-mono">
-                <span className="text-muted">{c.session_count} sess</span>
-                <span className="text-muted">{Math.round(c.avg_duration_seconds / 60)}m avg</span>
-                <span className="text-bottleneck" title={`${c.weekly_hours}h/wk observed cost`}>{c.weekly_hours_recoverable}h/wk recoverable</span>
-                <span className="text-pass">{Math.round(c.automation_score * 100)}% auto</span>
-              </div>
-              <div className="flex items-center gap-1.5 mt-1.5">
-                <span className="badge !text-[9.5px] !py-0">happy {Math.round(c.happy_path_ratio * 100)}%</span>
-                {c.shadow_it && <span className="badge badge-pii !text-[9.5px] !py-0">shadow-IT</span>}
-              </div>
-            </button>
-          ))}
-        </div>
+            </Panel>
 
-        {/* main panel */}
-        {selected && (
-          <div className="space-y-4 min-w-0">
-            <div className="panel p-4">
-              <div className="flex flex-wrap items-center gap-3 mb-3">
-                <h2 className="text-[15px] font-semibold tracking-tight">{selected.name}</h2>
-                <ProvenanceBadge provenance={selected.provenance} />
-                <div className="flex flex-wrap items-center gap-1.5 md:ml-auto max-w-full">
-                  {(["all", "golden", "exception", "shadow"] as GraphMode[]).map((m) => (
-                    <button
-                      key={m}
-                      onClick={() => setMode(m)}
-                      className={`btn !px-2.5 !py-1 !text-[11px] ${mode === m ? "!border-telemetry text-telemetry" : ""}`}
-                    >
-                      {m === "all" ? "All Paths & Detours" : m === "golden" ? "Golden Path" : m === "exception" ? "Exceptions / Rework" : "Shadow-IT Bottlenecks"}
-                    </button>
-                  ))}
-                  <button className="btn !px-2.5 !py-1 !text-[11px]" onClick={() => setGraphExpanded(true)}>⛶ fullscreen</button>
+            <Panel className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-4">
+                <div className="segmented" role="tablist" aria-label="Workflow steps shown">
+                  <button type="button" data-active={mode === "all"} onClick={() => setMode("all")}>All steps</button>
+                  <button type="button" data-active={mode === "golden"} onClick={() => setMode("golden")}>Main path</button>
+                  <button type="button" data-active={mode === "exception"} onClick={() => setMode("exception")}>Detours</button>
                 </div>
+                <div className="flex items-center gap-3 text-xs text-muted">
+                  <span><span className="mr-1 inline-block h-2 w-2 rounded-sm border border-telemetry" /> Main path</span>
+                  <span><span className="mr-1 inline-block h-2 w-2 rounded-sm border border-bottleneck" /> Detour</span>
+                  <span><span className="mr-1 inline-block h-2 w-2 rounded-sm border border-dashed border-muted" /> Interruption</span>
+                </div>
+              </div>
+              <SimplifiedProcessMap selected={selected} mode={mode} onInspect={setNodeDetail} />
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-edge pt-4 text-sm">
+                <span className="font-semibold text-ink">{selected.session_count} observed sessions</span>
+                <span className="text-muted">Average <span className="font-semibold text-ink">{formatAverage(selected.avg_duration_seconds)}</span></span>
+                <span className="text-muted">Estimated <span className="font-semibold text-telemetry">{selected.weekly_hours_recoverable.toFixed(1)}h/week</span> recoverable</span>
+                <button type="button" className="text-sm font-medium text-telemetry underline-offset-4 hover:underline" onClick={() => document.getElementById("workflow-technical-details")?.scrollIntoView({ behavior: "smooth" })}>View assumptions</button>
+              </div>
+            </Panel>
+
+            <Panel className="p-4">
+              <h2 className="text-sm font-semibold text-bottleneck">Top detour</h2>
+              {selected.ritual_key === "ap-3way-invoice" ? (
+                <>
+                  <h3 className="mt-2 text-xl font-semibold leading-tight text-ink">Replace or control the spreadsheet currency check</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-muted">
+                    Review a proposal for calculating currency adjustments without the personal Excel FX grid, which appears in about 28% of bills.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3 className="mt-2 text-xl font-semibold leading-tight text-ink">Review the draft automation boundary</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-muted">{selected.sop?.bottlenecks[0]?.issue ?? "Inspect the proposed deterministic steps and human approval gates before using this draft."}</p>
+                </>
+              )}
+              <div className="mt-4 rounded-md border border-edge bg-obsidian px-3 py-3 text-sm text-muted">
+                <span className="inline-flex items-center gap-2"><Icon name="shield" className="h-4 w-4 text-telemetry" /> Human approval stays in place</span>
+              </div>
+              <Button variant="primary" className="mt-4 w-full" onClick={() => setPlanOpen(true)}>Review automation plan</Button>
+              <p className="mt-3 text-center text-xs text-muted">Demo automation plan ready. No live changes were made.</p>
+            </Panel>
+          </section>
+
+          <div id="workflow-technical-details">
+            <Disclosure title="Process evidence, SOP, and technical exports" className="mt-6">
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <ProvenanceBadge provenance={selected.provenance} />
+                <Button onClick={resynthesize} disabled={synthBusy}>{synthBusy ? "Synthesizing…" : "Regenerate SOP"}</Button>
+                <Button onClick={exportSop} disabled={!selected.sop}>Export SOP Markdown</Button>
+                <Button onClick={exportMermaid}>Export Mermaid</Button>
+                <Button onClick={exportPlaywright} disabled={!selected.blueprint}>Export Playwright TS</Button>
+                <Button variant="quiet" onClick={() => setGraphExpanded(true)}>Open fullscreen process map</Button>
               </div>
               <DfgView
                 payload={selected.dfg}
                 mode={mode}
-                height={560}
+                height={520}
                 highlightActions={matched === selected.ritual_key ? selected.dfg.nodes.map((n) => n.action) : undefined}
                 onRitualNodeClick={setNodeDetail}
               />
-              <div className="text-[10.5px] text-muted font-mono mt-2">
+              <p className="mt-2 font-mono text-xs text-muted">
                 graph computed live from {selected.session_count} reconstructed sessions · edge width ∝ transition share · dwell = median time-in-step
-              </div>
-            </div>
-
-            <div id="ritual-detail-workspace" className="flex items-center justify-between gap-3 flex-wrap scroll-mt-24">
-              <div className="segmented" role="tablist" aria-label="ritual detail">
-                <button data-active={detailTab === "sop"} onClick={() => setDetailTab("sop")}>SOP & Bottlenecks</button>
-                <button data-active={detailTab === "blueprint"} onClick={() => setDetailTab("blueprint")}>Automation Blueprint & Dry-Run</button>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-              {/* SOP panel */}
-              <div className={`panel p-4 min-w-0 ${detailTab === "sop" ? "xl:col-span-2" : "hidden"}`}>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-[13px] font-semibold font-mono text-telemetry">Structured SOP</h3>
-                  <div className="flex gap-1.5">
-                    <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={resynthesize} disabled={synthBusy}>
-                      {synthBusy ? "synthesizing…" : "↻ regenerate"}
-                    </button>
-                    <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={exportSop}>Export SOP Markdown</button>
-                    <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={exportMermaid}>Export Mermaid</button>
-                  </div>
+              </p>
+              <div className="mt-5 border-t border-edge pt-5">
+                <div className="segmented" role="tablist" aria-label="Ritual detail">
+                  <button type="button" data-active={detailTab === "sop"} onClick={() => setDetailTab("sop")}>SOP &amp; bottlenecks</button>
+                  <button type="button" data-active={detailTab === "blueprint"} onClick={() => setDetailTab("blueprint")}>Automation blueprint details</button>
                 </div>
-                {selected.sop ? (
-                  <div className="space-y-3 text-[12.5px]">
-                    <p className="text-muted leading-relaxed">{selected.sop.business_purpose}</p>
-                    <div>
-                      <div className="text-[10px] font-mono text-muted uppercase mb-1">trigger</div>
-                      <p>{selected.sop.trigger_condition}</p>
+                {detailTab === "sop" ? (
+                  selected.sop ? (
+                    <div className="mt-5 grid grid-cols-2 gap-5 text-sm leading-relaxed">
+                      <div>
+                        <h3 className="font-semibold text-ink">Structured SOP</h3>
+                        <p className="mt-2 text-muted">{selected.sop.business_purpose}</p>
+                        <p className="mt-3"><span className="font-medium text-ink">Trigger:</span> <span className="text-muted">{selected.sop.trigger_condition}</span></p>
+                        <ol className="mt-4 space-y-2">
+                          {selected.sop.steps.map((step) => (
+                            <li key={step.order} className="flex gap-2">
+                              <span className="font-mono text-xs text-muted">{step.order}.</span>
+                              <span><Badge className="mr-2">{step.application}</Badge><span className="text-muted">{step.detail}</span></span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                      <div>
+                        <h3 className="font-semibold text-ink">Variants, bottlenecks, and assumptions</h3>
+                        {selected.sop.variants.map((variant) => <p key={variant.name} className="mt-2 text-muted"><span className="text-ink">{variant.name}:</span> {variant.description}</p>)}
+                        {selected.sop.bottlenecks.map((bottleneck) => <p key={bottleneck.step} className="mt-3 text-muted"><span className="font-mono text-xs text-bottleneck">{bottleneck.step}</span> — {bottleneck.issue} (~{bottleneck.weekly_cost_hours}h/week)</p>)}
+                        {selected.sop.shadow_it_workaround && <p className="mt-3 text-pii">Shadow-IT workaround: {selected.sop.shadow_it_workaround}</p>}
+                        <p className="mt-4 rounded-md border border-edge bg-obsidian p-3 text-muted">{selected.sop.roi.assumptions}</p>
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-[10px] font-mono text-muted uppercase mb-1">steps</div>
-                      <ol className="space-y-1">
-                        {selected.sop.steps.map((s) => (
-                          <li key={s.order} className="flex gap-2">
-                            <span className="font-mono text-muted text-[11px] w-4 shrink-0">{s.order}.</span>
-                            <span>
-                              <span className="badge !text-[9.5px] !py-0 mr-1.5">{s.application}</span>
-                              <span className="text-muted">{s.detail}</span>
-                            </span>
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-mono text-muted uppercase mb-1">variants</div>
-                      {selected.sop.variants.map((v) => (
-                        <p key={v.name} className="text-muted mb-1"><span className="text-ink">{v.name}:</span> {v.description}</p>
-                      ))}
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-mono text-muted uppercase mb-1">bottlenecks</div>
-                      {selected.sop.bottlenecks.map((b) => (
-                        <p key={b.step} className="text-muted mb-1">
-                          <span className="text-bottleneck font-mono text-[11px]">{b.step}</span> — {b.issue}{" "}
-                          <span className="font-mono text-[11px]">(~{b.weekly_cost_hours}h/wk)</span>
-                        </p>
-                      ))}
-                    </div>
-                    {selected.sop.shadow_it_workaround && (
-                      <p className="text-pii/90 text-[12px]">⚠ {selected.sop.shadow_it_workaround}</p>
-                    )}
-                    <div className="panel !bg-obsidian px-3 py-2.5 flex items-center justify-between">
-                      <span className="font-mono text-[11px] text-muted">
-                        ROI <span className="text-pass">{selected.sop.roi.weekly_hours_recoverable}h/wk</span> recoverable ·{" "}
-                        {Math.round(selected.sop.roi.automation_feasibility * 100)}% feasible
-                      </span>
-                      <ProvenanceBadge provenance={selected.provenance} className="!text-[9.5px]" />
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-muted text-sm">no SOP yet — regenerate to synthesize.</p>
-                )}
-              </div>
-
-              {/* automation blueprint panel */}
-              <div className={`panel p-4 min-w-0 ${detailTab === "blueprint" ? "xl:col-span-2" : "hidden"}`}>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-[13px] font-semibold font-mono text-telemetry">Automation Blueprint</h3>
-                  <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={exportPlaywright}>Export Playwright TS</button>
-                </div>
-                {selected.blueprint ? (
-                  <div className="space-y-2.5 text-[12px]">
-                    {selected.blueprint.steps.map((s) => (
-                      <div key={s.order} className="panel !bg-obsidian px-3 py-2.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-muted text-[11px]">{s.order}.</span>
-                          <span className="font-mono text-[11.5px]">{s.action}</span>
-                          <span
-                            className={`badge !text-[9.5px] !py-0 ${
-                              s.kind === "deterministic_api" ? "badge-pass" : s.kind === "human_approval_gate" ? "badge-warn" : "badge-cyan"
-                            }`}
-                          >
-                            {s.kind.replace(/_/g, " ")}
-                          </span>
-                          <span className="ml-auto font-mono text-[10.5px] text-muted">
-                            {Math.round(s.manual_seconds / 60)}m → {s.automated_seconds}s
-                          </span>
+                  ) : <p className="mt-5 text-sm text-muted">No SOP yet — regenerate to synthesize.</p>
+                ) : selected.blueprint ? (
+                  <div className="mt-5 space-y-3">
+                    {selected.blueprint.steps.map((step) => (
+                      <div key={step.order} className="rounded-md border border-edge bg-obsidian p-3 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-muted">{step.order}.</span>
+                          <span className="font-medium text-ink">{actionLabel(step.action)}</span>
+                          <Badge tone={step.kind === "human_approval_gate" ? "warn" : "cyan"}>{step.kind.replace(/_/g, " ")}</Badge>
+                          <span className="ml-auto font-mono text-xs text-muted">{Math.round(step.manual_seconds / 60)}m → {step.automated_seconds}s</span>
                         </div>
-                        <div className="text-[11px] text-muted mt-1.5 space-y-0.5">
-                          <p><span className="text-muted/70 font-mono">in:</span> {s.input_contract}</p>
-                          <p><span className="text-muted/70 font-mono">out:</span> {s.output_contract}</p>
-                          <p><span className="text-muted/70 font-mono">assert:</span> {s.safety_assertion}</p>
-                          <p><span className="text-muted/70 font-mono">rollback:</span> {s.rollback}</p>
+                        <div className="mt-2 grid grid-cols-2 gap-3 text-xs leading-relaxed text-muted">
+                          <p><span className="font-mono">input:</span> {step.input_contract}</p>
+                          <p><span className="font-mono">output:</span> {step.output_contract}</p>
+                          <p><span className="font-mono">assertion:</span> {step.safety_assertion}</p>
+                          <p><span className="font-mono">rollback:</span> {step.rollback}</p>
                         </div>
                       </div>
                     ))}
-                    <div className="text-[11px] text-muted">
-                      <span className="font-mono text-bottleneck">HITL gates:</span> {selected.blueprint.human_in_the_loop_gates.join(" · ")}
-                    </div>
-                    <details className="group">
-                      <summary className="cursor-pointer text-[11px] font-mono text-telemetry">playwright scaffold ▸</summary>
-                      <pre className="sqlblock mt-2 panel !bg-obsidian p-3 max-h-64 overflow-y-auto scrollthin">
-                        {selected.blueprint.playwright_scaffold}
-                      </pre>
+                    <p className="text-sm text-muted"><span className="font-medium text-bottleneck">Human approval gates:</span> {selected.blueprint.human_in_the_loop_gates.join(" · ")}</p>
+                    <details className="rounded-md border border-edge bg-obsidian p-3">
+                      <summary className="cursor-pointer text-sm font-medium text-telemetry">Playwright scaffold</summary>
+                      <pre className="sqlblock mt-3 max-h-64 overflow-y-auto scrollthin">{selected.blueprint.playwright_scaffold}</pre>
                     </details>
-                    <p className="text-[10.5px] text-muted/70 font-mono">
-                      scaffolding for human review — never executed by RitualLens
-                    </p>
+                    <p className="font-mono text-xs text-muted">scaffolding for human review — never executed by RitualLens</p>
                   </div>
-                ) : (
-                  <p className="text-muted text-sm">no blueprint yet.</p>
-                )}
+                ) : <p className="mt-5 text-sm text-muted">No blueprint yet.</p>}
               </div>
-            </div>
+            </Disclosure>
           </div>
-        )}
-      </div>
+        </>
+      )}
 
       {nodeDetail && <NodeDetailDrawer node={nodeDetail} onClose={() => setNodeDetail(null)} />}
 
       {graphExpanded && selected && (
-        <div className="fixed inset-0 z-50 bg-black/78 backdrop-blur-sm p-5 flex flex-col" onClick={() => setGraphExpanded(false)}>
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/78 p-5 backdrop-blur-sm" onClick={() => setGraphExpanded(false)}>
           <div className="flex items-center gap-3 pb-3" onClick={(e) => e.stopPropagation()}>
-            <h2 className="text-[15px] font-semibold">{selected.name} — process map</h2>
-            <span className="text-[11px] font-mono text-muted">click a node to inspect telemetry · pan/zoom enabled</span>
-            <button className="btn ml-auto !py-1.5 !text-xs" onClick={() => setGraphExpanded(false)}>Close fullscreen</button>
+            <h2 className="text-base font-semibold">{selected.name} — process map</h2>
+            <span className="text-xs text-muted">click a node to inspect telemetry · pan/zoom enabled</span>
+            <Button className="ml-auto" onClick={() => setGraphExpanded(false)}>Close fullscreen</Button>
           </div>
-          <div className="flex-1 min-h-0" onClick={(e) => e.stopPropagation()}>
+          <div className="min-h-0 flex-1" onClick={(e) => e.stopPropagation()}>
             <DfgView
               payload={selected.dfg}
               mode={mode}
@@ -491,6 +535,74 @@ export default function RitualsPage() {
           </div>
         </div>
       )}
+      <footer className="mt-10 border-t border-edge pt-5 text-xs text-muted">Prepared locally from synthetic demo data.</footer>
+    </div>
+  );
+}
+
+function SimplifiedProcessMap({ selected, mode, onInspect }: { selected: Cluster; mode: GraphMode; onInspect: (node: DfgNode) => void }) {
+  const isInvoice = selected.ritual_key === "ap-3way-invoice";
+  const byAction = new Map(selected.dfg.nodes.map((node) => [node.action, node]));
+  const mainActions = isInvoice ? AP_MAIN : selected.dfg.nodes.filter((node) => !node.action.startsWith("fx_") && !/slack|email/.test(node.action)).slice(0, 5).map((node) => node.action);
+  const detourActions = isInvoice ? AP_DETOUR : selected.dfg.nodes.filter((node) => node.action.startsWith("fx_") || selected.dfg.edges.some((edge) => edge.kind !== "golden" && (edge.source === node.id || edge.target === node.id))).slice(0, 3).map((node) => node.action);
+  const mainNodes = mainActions.map((action) => byAction.get(action)).filter((node): node is DfgNode => Boolean(node));
+  const detourNodes = detourActions.map((action) => byAction.get(action)).filter((node): node is DfgNode => Boolean(node));
+  const interruption = selected.dfg.nodes.find((node) => /slack|email/.test(node.action));
+  const showMain = mode !== "exception";
+  const showDetours = mode !== "golden";
+
+  function nodeCard(node: DfgNode, index: number, kind: "main" | "detour") {
+    return (
+      <button
+        key={node.id}
+        type="button"
+        onClick={() => onInspect(node)}
+        className={`min-h-[54px] rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+          kind === "main" ? "border-telemetry/80 bg-elevated hover:border-telemetry" : "border-bottleneck/70 bg-obsidian hover:border-bottleneck"
+        }`}
+      >
+        <span className={`block text-xs ${kind === "main" ? "text-telemetry" : "text-bottleneck"}`}>{kind === "main" ? `Step ${index + 1}` : `Detour ${index + 1}`}</span>
+        <span className="mt-0.5 block font-medium text-ink">{actionLabel(node.action, node.label)}</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-5 space-y-5">
+      {showMain && (
+        <div className="grid grid-cols-5 items-center gap-2">
+          {mainNodes.map((node, index) => (
+            <div key={node.id} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{nodeCard(node, index, "main")}</div>
+              {index < mainNodes.length - 1 && <span className="text-muted">→</span>}
+            </div>
+          ))}
+        </div>
+      )}
+      {showDetours && detourNodes.length > 0 && (
+        <div>
+          <p className="mb-2 text-sm font-medium text-bottleneck">↳ Detour at Copy invoice total</p>
+          <div className="grid grid-cols-3 items-center gap-2">
+            {detourNodes.map((node, index) => (
+              <div key={node.id} className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">{nodeCard(node, index, "detour")}</div>
+                {index < detourNodes.length - 1 && <span className="text-bottleneck">→</span>}
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-right text-sm text-bottleneck">↱ Resume at Approve bill</p>
+        </div>
+      )}
+      {showDetours && interruption && (
+        <div className="flex items-center gap-4">
+          <button type="button" onClick={() => onInspect(interruption)} className="rounded-md border border-dashed border-muted px-4 py-3 text-left text-sm">
+            <span className="flex items-center gap-2 font-medium text-ink"><Icon name="bell" className="h-4 w-4 text-muted" /> {actionLabel(interruption.action, interruption.label)}</span>
+            <span className="mt-1 block text-xs text-muted">Not part of the main workflow</span>
+          </button>
+          <span className="text-sm text-muted">Seen between invoice steps</span>
+        </div>
+      )}
+      {mainNodes.length === 0 && <p className="text-sm text-muted">No process steps are available for this workflow yet.</p>}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Badge, Button, Disclosure, Icon, PageHeader, Panel, Progress, StatePanel } from "@/components/ui";
+import { parseSqlSections } from "@/engine/sessionizer";
+import { SESSIONIZE_SQL } from "@/server/sql-text.gen";
 
 interface Dataset {
   id: string;
@@ -33,10 +36,10 @@ interface SessionizeResponse {
 }
 
 const KIND_COLORS: Record<string, string> = {
-  trigger: "#10B981",
-  terminal: "#06B6D4",
-  interruption: "#A1A1AA",
-  step: "#F59E0B",
+  trigger: "#42D6CA",
+  terminal: "#42D6CA",
+  interruption: "#9DB0B5",
+  step: "#E6A23C",
 };
 
 function actionKind(trace: string): string {
@@ -54,13 +57,12 @@ export default function PipelinePage() {
   const [gap, setGap] = useState(180);
   const [threshold, setThreshold] = useState(0.74);
   const [result, setResult] = useState<SessionizeResponse | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sqlOpen, setSqlOpen] = useState<"naive" | "hybrid" | null>(null);
   const [chaos, setChaos] = useState({ interleaving: 0.3, pii: "medium", noise: "low" });
   const [chaosBusy, setChaosBusy] = useState(false);
   const [chaosResult, setChaosResult] = useState<string | null>(null);
   const [expandedTrace, setExpandedTrace] = useState<string | null>(null);
-  const [tourHighlight, setTourHighlight] = useState(false);
 
   useEffect(() => {
     fetch("/api/bootstrap", { cache: "no-store" })
@@ -72,45 +74,25 @@ export default function PipelinePage() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (sessionStorage.getItem("rituallens:tour:pipeline") !== "1") return;
-    let clearTimer: number | undefined;
-    const scrollTimer = window.setTimeout(() => {
-      sessionStorage.removeItem("rituallens:tour:pipeline");
-      setTourHighlight(true);
-      document.getElementById("hybrid-sessionizer-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      clearTimer = window.setTimeout(() => setTourHighlight(false), 9000);
-    }, 500);
-    return () => {
-      window.clearTimeout(scrollTimer);
-      if (clearTimer) window.clearTimeout(clearTimer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!tourHighlight || !result?.hybrid) return;
-    document.getElementById("hybrid-sessionizer-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [tourHighlight, result?.hybrid]);
-
-  async function rerun() {
+  async function compareMethods() {
     if (!datasetId) return;
     setBusy(true);
+    setFailure(null);
     try {
       const res = await fetch("/api/sessionize", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ dataset_id: datasetId, method: "both", inactivity_gap_seconds: gap, stitch_threshold: threshold }),
       });
-      setResult(await res.json());
+      const json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error ?? json.message ?? `HTTP ${res.status}`);
+      setResult(json);
+    } catch (e) {
+      setFailure(String(e));
     } finally {
       setBusy(false);
     }
   }
-
-  useEffect(() => {
-    if (datasetId) rerun();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datasetId]);
 
   async function generateChaos() {
     setChaosBusy(true);
@@ -128,10 +110,11 @@ export default function PipelinePage() {
       const json = await res.json();
       if (res.ok) {
         setChaosResult(
-          `dataset "${json.name}" — ${json.event_count} events · naive F1 ${json.comparison.naive_f1.toFixed(3)} vs hybrid ${json.comparison.hybrid_f1.toFixed(3)} (margin +${json.comparison.margin.toFixed(3)})`
+          `dataset "${json.name}" — ${json.event_count} events · time-only F1 ${json.comparison.naive_f1.toFixed(3)} vs context-aware ${json.comparison.hybrid_f1.toFixed(3)} (margin +${json.comparison.margin.toFixed(3)})`
         );
         setDatasets((cur) => [...cur, { id: json.dataset_id, name: json.name, kind: "generated" }]);
         setDatasetId(json.dataset_id);
+        setResult(null);
       } else {
         setChaosResult(`error: ${json.error}`);
       }
@@ -140,176 +123,249 @@ export default function PipelinePage() {
     }
   }
 
+  const sqlExcerpt = useMemo(() => {
+    const sql = result?.naive?.sql ?? parseSqlSections(SESSIONIZE_SQL).naive;
+    return `-- Time-only grouping excerpt\n${sql.split("\n").slice(0, 18).join("\n")}`;
+  }, [result?.naive?.sql]);
+
+  const timeOnlyCount = result?.naive?.rowCount;
+  const contextAwareCount = result?.hybrid?.rowCount;
+
   return (
-    <div className="space-y-4">
-      {/* controls */}
-      <div className="panel p-4 flex flex-wrap items-end gap-4">
-        <div>
-          <label className="text-[10px] font-mono text-muted uppercase block mb-1">dataset</label>
-          <select
-            value={datasetId}
-            onChange={(e) => setDatasetId(e.target.value)}
-            className="bg-obsidian border border-edge rounded-md px-2.5 py-1.5 text-[12px] outline-none focus:border-telemetry max-w-[280px]"
-          >
-            {datasets.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} {d.kind === "generated" ? "(chaos)" : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="text-[10px] font-mono text-muted uppercase block mb-1">inactivity gap — {gap}s</label>
-          <input type="range" min={30} max={600} step={10} value={gap} onChange={(e) => setGap(Number(e.target.value))} className="w-36 accent-cyan-500" />
-        </div>
-        <div>
-          <label className="text-[10px] font-mono text-muted uppercase block mb-1">stitch threshold — {threshold.toFixed(2)}</label>
-          <input type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="w-36 accent-cyan-500" />
-        </div>
-        <button className="btn btn-primary" onClick={rerun} disabled={busy || !datasetId}>
-          {busy ? "running…" : "Re-run naive + hybrid"}
-        </button>
-        {result && (
-          <span className="font-mono text-[11px] text-muted">
-            naive {result.naive?.latencyMs}ms / {result.naive?.rowCount} sessions · hybrid {result.hybrid?.latencyMs}ms / {result.hybrid?.rowCount} sessions
-          </span>
-        )}
+    <div>
+      <PageHeader
+        title="Compare workflow grouping"
+        subtitle={failure ? "See how time-only grouping compares with context-aware grouping on synthetic desktop activity." : "Compare grouping by time with grouping by what the work is about."}
+        actions={<Button variant="primary" onClick={compareMethods} disabled={busy || !datasetId}><Icon name="spark" /> {busy ? "Comparing…" : failure ? "Retry comparison" : "Compare methods"}</Button>}
+      />
+
+      <div className="mb-6 flex flex-wrap items-center gap-4">
+        <label htmlFor="dataset" className="text-sm text-muted">Synthetic example data</label>
+        <select id="dataset" value={datasetId} onChange={(e) => { setDatasetId(e.target.value); setResult(null); setFailure(null); }} className="input min-w-[300px]">
+          {datasets.length === 0 && <option value="">Loading datasets…</option>}
+          {datasets.map((d) => <option key={d.id} value={d.id}>{d.name}{d.kind === "generated" ? " (generated)" : ""}</option>)}
+        </select>
       </div>
 
-      {/* chaos generator */}
-      <div className="panel p-4">
-        <div className="text-[12px] font-mono text-telemetry mb-2.5">synthetic chaos generator</div>
-        <div className="flex flex-wrap items-end gap-4">
-          <div>
-            <label className="text-[10px] font-mono text-muted uppercase block mb-1">interleaving — {Math.round(chaos.interleaving * 100)}%</label>
-            <input type="range" min={0} max={0.6} step={0.05} value={chaos.interleaving} onChange={(e) => setChaos({ ...chaos, interleaving: Number(e.target.value) })} className="w-32 accent-cyan-500" />
-          </div>
-          <div>
-            <label className="text-[10px] font-mono text-muted uppercase block mb-1">pii density</label>
-            <select value={chaos.pii} onChange={(e) => setChaos({ ...chaos, pii: e.target.value })} className="bg-obsidian border border-edge rounded-md px-2 py-1.5 text-[12px]">
-              <option>low</option>
-              <option>medium</option>
-              <option>high</option>
-            </select>
-          </div>
-          <div>
-            <label className="text-[10px] font-mono text-muted uppercase block mb-1">ui noise / typos</label>
-            <select value={chaos.noise} onChange={(e) => setChaos({ ...chaos, noise: e.target.value })} className="bg-obsidian border border-edge rounded-md px-2 py-1.5 text-[12px]">
-              <option>low</option>
-              <option>high</option>
-            </select>
-          </div>
-          <button className="btn btn-primary" onClick={generateChaos} disabled={chaosBusy}>
-            {chaosBusy ? "Generating chaos dataset…" : "Generate chaos dataset"}
-          </button>
-        </div>
-        {chaosResult && <p className="font-mono text-[11.5px] text-pass mt-2.5">{chaosResult}</p>}
-      </div>
-
-      {busy && !result && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          {[0, 1].map((i) => (
-            <div key={i} className="panel p-4">
-              <div className="skeleton h-4 w-56 mb-4" />
-              {[0, 1, 2, 3, 4].map((j) => <div key={j} className="skeleton h-11 w-full mb-2" />)}
-            </div>
-          ))}
-        </div>
+      {busy && (
+        <Panel className="mb-5 p-5">
+          <h2 className="text-base font-semibold text-ink">Comparing grouping methods…</h2>
+          <p className="mt-1 text-sm text-muted">RitualLens is rebuilding the synthetic invoice activity using time-only and context-aware grouping.</p>
+          <div className="mt-4"><Progress indeterminate label="Running comparison on synthetic invoice activity" /></div>
+        </Panel>
       )}
 
-      {/* side-by-side swimlanes */}
-      {result?.naive && result?.hybrid && (
-        <section className="space-y-3" aria-label="Visual session swimlanes">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <h2 className="text-[12px] font-mono uppercase tracking-[0.14em] text-muted">visual session swimlanes</h2>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-mono text-muted/80">
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#06B6D4" }} />trigger</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#8b8b94" }} />ERP step</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#F59E0B" }} />spreadsheet</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#71717a" }} />comms</span>
-              <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: "#10B981" }} />terminal</span>
+      {failure && !busy && (
+        <StatePanel
+          tone="warn"
+          title="Comparison failed. The result below is from the previous run and was not updated for the current settings."
+          actions={<Button variant="primary" onClick={compareMethods}><Icon name="refresh" /> Retry comparison</Button>}
+        >
+          Check the connection or adjust comparison settings, then retry.
+        </StatePanel>
+      )}
+
+      {busy && !result ? (
+        <Panel className="mt-5 p-5">
+          <h2 className="text-sm font-semibold text-ink">Time-only</h2>
+          <div className="mt-3 grid grid-cols-4 gap-3">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-14" />)}</div>
+          <h2 className="mt-5 text-sm font-semibold text-ink">Context-aware</h2>
+          <div className="mt-3 grid grid-cols-3 gap-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-14" />)}</div>
+          <p className="mt-3 text-xs text-muted">Results will replace these placeholders when the comparison finishes.</p>
+        </Panel>
+      ) : (
+        <Panel className="mt-5 p-5">
+          <div className="flex flex-wrap items-center gap-3 border-b border-edge pb-4">
+            <h2 className="text-base font-semibold text-ink">Grouping comparison</h2>
+            <Badge tone={failure ? "warn" : "neutral"}>{failure ? "Illustrative previous result — not exact benchmark output" : "Illustrative example — not exact benchmark output"}</Badge>
+          </div>
+          <p className="mt-3 text-xs text-muted">Illustrative example built from the synthetic invoice workflow — not exact benchmark output.</p>
+
+          <div className="mt-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <h3 className="text-sm font-semibold text-ink">Time-only</h3>
+                <Badge>Breaks on interruption</Badge>
+              </div>
+              <span className="text-xs text-muted">{timeOnlyCount != null ? `${timeOnlyCount} groups in current result` : "2 fragments"}</span>
+            </div>
+            <div className="mt-3 grid gap-3" style={{ gridTemplateColumns: "minmax(0, 1fr) 150px minmax(0, 1fr)" }}>
+              <div className="min-w-0 rounded-md border border-edge bg-obsidian p-3">
+                <div className="text-xs font-semibold text-ink">Group 1 (broken) — [invoice]</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <span className="illustration-action"><Icon name="file" /> NetSuite open vendor bill</span>
+                  <span className="illustration-action"><Icon name="table" /> NetSuite match lines</span>
+                </div>
+              </div>
+              <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-edge bg-obsidian/60 p-3 text-center">
+                <span className="text-xs text-muted">Interruption between groups</span>
+                <span className="mt-2 inline-flex items-center gap-2 rounded bg-panel px-3 py-2 text-xs text-muted"><Icon name="bell" /> Slack interruption</span>
+              </div>
+              <div className="min-w-0 rounded-md border border-edge bg-obsidian p-3">
+                <div className="text-xs font-semibold text-ink">Group 2 — [invoice]</div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <span className="illustration-action"><Icon name="table" /> Excel currency adjustment</span>
+                  <span className="illustration-action"><Icon name="check" /> NetSuite approve bill</span>
+                </div>
+              </div>
             </div>
           </div>
-          {tourHighlight && (
-            <div className="panel border-telemetry/45 px-3.5 py-2.5 text-[12px] text-muted leading-relaxed">
-              <span className="text-telemetry font-medium">Guided tour:</span> Hybrid SQL uses redacted entity anchors and on-device embeddings to stitch Slack interruptions back into the invoice workflow instead of splitting work at every time gap.
+
+          <div className="mt-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <h3 className="text-sm font-semibold text-ink">Context-aware</h3>
+                <Badge tone="cyan">Matches invoice context</Badge>
+              </div>
+              <span className="text-xs text-telemetry">{contextAwareCount != null ? `${contextAwareCount} groups in current result` : "one invoice workflow"}</span>
+            </div>
+            <div className="mt-3 rounded-md border border-edge bg-obsidian p-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-telemetry">Context: [invoice] (redacted)</span>
+                <span className="text-xs text-muted">Interruption excluded</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <span className="illustration-action"><Icon name="file" /> NetSuite open vendor bill</span>
+                <span className="illustration-action"><Icon name="table" /> NetSuite match lines</span>
+                <span className="illustration-action opacity-60"><Icon name="bell" /> Slack interruption</span>
+                <span className="illustration-action"><Icon name="table" /> Excel currency adjustment</span>
+                <span className="illustration-action"><Icon name="check" /> NetSuite approve bill</span>
+              </div>
+              <div className="mt-3 flex items-center gap-3">
+                <div className="h-px flex-1 bg-telemetry" />
+                <span className="text-xs text-muted">Skipped interruption</span>
+                <div className="h-px flex-1 bg-telemetry" />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 flex items-center justify-between border-t border-edge pt-4 text-sm">
+            <span className="font-medium text-ink">Same invoice, one workflow—even after an interruption.</span>
+            <span className="text-xs text-muted">Showing 5 actions</span>
+          </div>
+          {result && !failure && (
+            <div className="mt-4 rounded-md border border-edge bg-panel-elevated p-3 text-sm text-muted">
+              Current run: time-only {result.naive?.latencyMs}ms / {result.naive?.rowCount} groups · context-aware {result.hybrid?.latencyMs}ms / {result.hybrid?.rowCount} groups. Context-aware grouping can produce different or even more pieces when it correctly separates distinct invoices.
             </div>
           )}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            {(["naive", "hybrid"] as const).map((method) => {
-              const r = result[method]!;
-              return (
-                <div
-                  key={method}
-                  id={method === "hybrid" ? "hybrid-sessionizer-panel" : undefined}
-                  className={`panel p-4 min-w-0 ${tourHighlight && method === "hybrid" ? "ring-1 ring-telemetry/70 shadow-[0_0_24px_rgba(6,182,212,0.18)]" : ""}`}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-[13px] font-semibold font-mono">
-                      {method === "naive" ? "naive — contiguous time-gap fragments" : "hybrid — reconstructed non-contiguous threads"}
-                    </h3>
-                    <button className="btn !px-2 !py-1 !text-[10.5px]" onClick={() => setSqlOpen(sqlOpen === method ? null : method)}>
-                      exact SQL {sqlOpen === method ? "▾" : "▸"}
-                    </button>
-                  </div>
-                  {sqlOpen === method && (
-                    <div className="mb-3">
-                      <pre className="sqlblock panel !bg-obsidian p-3 max-h-72 overflow-y-auto scrollthin">{r.sql}</pre>
-                      <p className="text-[10.5px] font-mono text-muted mt-1.5">
-                        latency {r.latencyMs}ms · {r.rowCount} rows · {result.hnsw_mode} · {result.iterative_scan}
-                      </p>
-                    </div>
-                  )}
-                  <div className="space-y-1 max-h-[440px] overflow-y-auto scrollthin">
-                    {r.sessions.map((s) => {
-                      const kind = actionKind(s.trace_text);
-                      const durMin = Math.round((new Date(s.end_ts).getTime() - new Date(s.start_ts).getTime()) / 60000);
-                      const rowKey = `${s.session_key}:${s.actor_id}`;
-                      const expanded = expandedTrace === rowKey;
-                      return (
-                        <div
-                          key={rowKey}
-                          role="button"
-                          tabIndex={0}
-                          aria-expanded={expanded}
-                          className="group flex items-start gap-2.5 bg-obsidian rounded-md px-2.5 py-1.5 cursor-pointer border border-transparent hover:border-edge focus:outline-none focus:border-telemetry"
-                          onClick={() => setExpandedTrace(expanded ? null : rowKey)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.preventDefault();
-                              setExpandedTrace(expanded ? null : rowKey);
-                            }
-                          }}
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full shrink-0 mt-2" style={{ background: KIND_COLORS[kind] }} />
-                          <div className="min-w-0 flex-1">
-                            <TimelineLane trace={s.trace_text} />
-                            <div className={`${expanded ? "block" : "hidden group-hover:block"} mt-1 text-[10px] font-mono text-muted whitespace-normal break-words leading-relaxed`}>
-                              {s.trace_text.split(" > ").join(" → ")}
-                            </div>
-                            <div className="text-[9.5px] font-mono text-muted mt-1">{s.actor_id} · {s.event_count} event{s.event_count === 1 ? "" : "s"} · {durMin}m · key {s.session_key}</div>
-                          </div>
-                          <span className="badge !text-[9px] shrink-0" style={{ color: KIND_COLORS[kind] }}>{kind}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        </Panel>
       )}
+
+      <div className="mt-5 space-y-3">
+        <Disclosure title="Comparison settings">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-4 border-b border-edge pb-3 text-sm">
+              <span className="text-muted">Time-only gap threshold</span>
+              <span className="font-medium text-ink">{Math.round(gap / 60)} minutes</span>
+            </div>
+            <div>
+              <label htmlFor="gap-range" className="text-sm text-muted">Gap before time-only starts a new group — {gap} seconds</label>
+              <input id="gap-range" type="range" min={30} max={600} step={10} value={gap} onChange={(e) => setGap(Number(e.target.value))} className="mt-2 w-full" />
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t border-edge pt-4 text-sm">
+              <span className="text-muted">Context-aware matching</span>
+              <span className="font-medium text-ink">Semantic similarity + shared invoice anchors</span>
+            </div>
+            <div>
+              <label htmlFor="threshold-range" className="text-sm text-muted">Context-aware stitch threshold — {threshold.toFixed(2)}</label>
+              <input id="threshold-range" type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="mt-2 w-full" />
+              <p className="mt-2 text-xs leading-relaxed text-muted">The exact SQL combines semantic similarity, redacted business-object anchors, and app overlap. Distinct invoice anchors are never merged just because the text is similar.</p>
+            </div>
+          </div>
+        </Disclosure>
+        <Disclosure title="View example SQL excerpt">
+          <pre className="sqlblock max-h-[420px] overflow-y-auto scrollthin rounded-md border border-edge bg-obsidian p-4">{sqlExcerpt}</pre>
+          {result && <p className="mt-2 font-mono text-xs text-muted">latency {result.naive?.latencyMs}ms · {result.naive?.rowCount} rows · {result.hnsw_mode}</p>}
+        </Disclosure>
+        {result?.naive && result?.hybrid && (
+          <Disclosure title="Inspect reconstructed session traces">
+            <div className="grid grid-cols-2 gap-4">
+              {(["naive", "hybrid"] as const).map((method) => {
+                const methodResult = result[method]!;
+                return (
+                  <div key={method} className="min-w-0">
+                    <h3 className="text-sm font-semibold text-ink">{method === "naive" ? "Time-only groups" : "Context-aware groups"}</h3>
+                    <div className="mt-3 max-h-[380px] space-y-2 overflow-y-auto scrollthin pr-1">
+                      {methodResult.sessions.map((session) => {
+                        const kind = actionKind(session.trace_text);
+                        const rowKey = `${method}:${session.session_key}:${session.actor_id}`;
+                        const expanded = expandedTrace === rowKey;
+                        return (
+                          <button
+                            key={rowKey}
+                            type="button"
+                            aria-expanded={expanded}
+                            onClick={() => setExpandedTrace(expanded ? null : rowKey)}
+                            className="w-full rounded-md border border-edge bg-obsidian px-3 py-2 text-left"
+                          >
+                            <TimelineLane trace={session.trace_text} />
+                            <span className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] text-muted">
+                              <span>{session.actor_id} · {session.event_count} events · key {session.session_key}</span>
+                              <span style={{ color: KIND_COLORS[kind] }}>{kind}</span>
+                            </span>
+                            {expanded && <span className="mt-2 block whitespace-normal break-words font-mono text-xs leading-relaxed text-muted">{session.trace_text.split(" > ").join(" → ")}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Disclosure>
+        )}
+        <Disclosure title="Advanced synthetic chaos generator">
+          <div className="flex flex-wrap items-end gap-4">
+            <div>
+              <label htmlFor="chaos-interleaving" className="text-sm text-muted">interleaving — {Math.round(chaos.interleaving * 100)}%</label>
+              <input id="chaos-interleaving" type="range" min={0} max={0.6} step={0.05} value={chaos.interleaving} onChange={(e) => setChaos({ ...chaos, interleaving: Number(e.target.value) })} className="mt-2 w-36" />
+            </div>
+            <div>
+              <label htmlFor="chaos-pii" className="block text-sm text-muted">pii density</label>
+              <select id="chaos-pii" value={chaos.pii} onChange={(e) => setChaos({ ...chaos, pii: e.target.value })} className="input mt-2">
+                <option>low</option>
+                <option>medium</option>
+                <option>high</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="chaos-noise" className="block text-sm text-muted">ui noise / typos</label>
+              <select id="chaos-noise" value={chaos.noise} onChange={(e) => setChaos({ ...chaos, noise: e.target.value })} className="input mt-2">
+                <option>low</option>
+                <option>high</option>
+              </select>
+            </div>
+            <Button variant="primary" onClick={generateChaos} disabled={chaosBusy}>{chaosBusy ? "Generating chaos dataset…" : "Generate chaos dataset"}</Button>
+          </div>
+          {chaosResult && <p className="mt-3 font-mono text-xs text-telemetry">{chaosResult}</p>}
+        </Disclosure>
+      </div>
+      <p className="mt-5 text-xs text-muted">Synthetic demo results only — not a claim about production accuracy or performance.</p>
+      <style jsx>{`
+        .illustration-action {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          min-height: 34px;
+          border-radius: 5px;
+          border: 1px solid var(--color-edge);
+          background: rgba(7, 16, 20, 0.75);
+          padding: 0 10px;
+          font-size: 12px;
+          color: var(--color-ink);
+          white-space: nowrap;
+        }
+      `}</style>
     </div>
   );
 }
 
 function actionColor(action: string): string {
-  if (/slack|email|escalation|evidence/.test(action)) return "#71717a";
-  if (/fx_|spreadsheet/.test(action)) return "#F59E0B";
-  if (/approve|submit|export|close|complete/.test(action)) return "#10B981";
-  if (/queue_open|invoice_open|dispute_created|onboarding_started/.test(action)) return "#06B6D4";
-  return "#8b8b94";
+  if (/slack|email|escalation|evidence/.test(action)) return "#9DB0B5";
+  if (/fx_|spreadsheet/.test(action)) return "#E6A23C";
+  if (/approve|submit|export|close|complete/.test(action)) return "#42D6CA";
+  if (/queue_open|invoice_open|dispute_created|onboarding_started/.test(action)) return "#42D6CA";
+  return "#6f858c";
 }
 
 function TimelineLane({ trace }: { trace: string }) {
@@ -317,7 +373,7 @@ function TimelineLane({ trace }: { trace: string }) {
   if (actions.length === 0) return <div className="h-6 rounded bg-edge/40" />;
   const widthPct = 100 / Math.max(actions.length, 4);
   return (
-    <div className="mb-1">
+    <div className="mb-1 block">
       <div className="flex h-6 overflow-hidden rounded-md border border-edge/60 bg-black/25" title={actions.join(" → ")}>
         {actions.slice(0, 24).map((action, i) => (
           <div
@@ -326,11 +382,11 @@ function TimelineLane({ trace }: { trace: string }) {
             style={{ width: `${widthPct}%`, background: `${actionColor(action)}33`, borderTop: `2px solid ${actionColor(action)}` }}
             title={action}
           >
-            <span className="absolute inset-0 px-1 truncate text-[8.5px] leading-6 font-mono text-ink/75">{action.replace(/_/g, " ")}</span>
+            <span className="absolute inset-0 truncate px-1 text-[8.5px] leading-6 font-mono text-ink/75">{action.replace(/_/g, " ")}</span>
           </div>
         ))}
       </div>
-      <div className="sr-only">{actions.join(" → ")}</div>
+      <span className="sr-only">{actions.join(" → ")}</span>
     </div>
   );
 }

@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, createContext, useContext } from "react";
-import { ArchitectureDrawer } from "./ArchitectureDrawer";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { AccessibleDialog } from "./AccessibleDialog";
+import { ARCHITECTURE_SECTIONS } from "./ArchitectureDrawer";
+import { Button, Disclosure } from "./ui";
 
 const NAV = [
-  { href: "/rituals", label: "Rituals", shortLabel: "Rituals" },
-  { href: "/agent", label: "Live Agent & Ingest", shortLabel: "Agent" },
-  { href: "/pipeline", label: "Sessionizer", shortLabel: "Sessionizer" },
-  { href: "/evals", label: "Eval & CI Gate", shortLabel: "Evals" },
+  { href: "/agent", label: "Capture" },
+  { href: "/rituals", label: "Workflows" },
+  { href: "/pipeline", label: "Stitching" },
+  { href: "/evals", label: "Quality" },
 ];
 
 interface Byok {
@@ -19,73 +21,101 @@ interface Byok {
 const ByokContext = createContext<Byok>({ key: "", setKey: () => {} });
 export const useByok = () => useContext(ByokContext);
 
-export function Shell({ children }: { children: React.ReactNode }) {
+export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [archOpen, setArchOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [byokKey, setByokKey] = useState("");
 
   return (
     <ByokContext.Provider value={{ key: byokKey, setKey: setByokKey }}>
-      <div className="min-h-screen flex flex-col">
-        <header className="border-b border-edge bg-surface/80 backdrop-blur sticky top-0 z-40">
-          <div className="max-w-[1500px] mx-auto px-3 md:px-5 min-h-14 py-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Link href="/rituals" className="flex items-center gap-2.5 mr-2">
-              <div className="w-6 h-6 rounded-md bg-telemetry/20 border border-telemetry/50 flex items-center justify-center">
-                <div className="w-2 h-2 rounded-full bg-telemetry" />
-              </div>
-              <span className="font-semibold tracking-tight text-[15px]">RitualLens</span>
-            </Link>
-            <nav className="order-3 md:order-none w-full md:w-auto min-w-0 flex items-center gap-1 overflow-x-auto scrollthin">
-              {NAV.map((n) => (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  className={`px-2 md:px-3 py-1.5 rounded-md text-[12px] md:text-[13px] whitespace-nowrap transition-colors ${
-                    pathname.startsWith(n.href)
-                      ? "bg-white/8 text-ink font-medium"
-                      : "text-muted hover:text-ink"
-                  }`}
-                >
-                  <span className="md:hidden">{n.shortLabel}</span>
-                  <span className="hidden md:inline">{n.label}</span>
-                </Link>
-              ))}
-            </nav>
-            <div className="ml-auto flex items-center gap-2.5">
-              <span className="hidden sm:inline-flex"><span className="badge badge-cyan"><span className="livedot" />Synthetic Demo Tenant</span></span>
-              <span className="hidden md:inline-flex"><span className="badge badge-pass">Local Scrubbing ON</span></span>
-              <button className="btn !py-1.5 !text-xs" onClick={() => setSettingsOpen(true)}>BYOK</button>
-              <button className="btn !py-1.5 !text-xs" onClick={() => setArchOpen(true)}>Architecture</button>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[80] focus:rounded focus:bg-telemetry focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-obsidian"
+      >
+        Skip to content
+      </a>
+      <div className="flex min-h-screen flex-col bg-obsidian text-ink antialiased">
+        <header className="h-16 w-full border-b border-edge bg-obsidian">
+          <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-8">
+            <div className="flex items-center gap-10">
+              <Link href="/rituals" className="inline-flex min-h-11 items-center rounded px-1 text-lg font-semibold tracking-tight text-ink">
+                RitualLens
+              </Link>
+              <nav aria-label="Primary" className="flex items-center gap-7">
+                {NAV.map((item) => {
+                  const active = pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`inline-flex min-h-11 items-center rounded border-b-2 pb-1 text-sm transition-colors ${
+                        active ? "border-telemetry font-semibold text-telemetry" : "border-transparent font-medium text-muted hover:text-ink"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+            <div className="flex items-center gap-6">
+              <span className="text-sm font-medium text-muted">Demo data</span>
+              <button type="button" className="inline-flex min-h-11 items-center rounded px-2 text-sm font-medium text-muted transition-colors hover:text-ink" onClick={() => setHelpOpen(true)}>
+                Help
+              </button>
             </div>
           </div>
         </header>
-        <main className="flex-1 max-w-[1500px] w-full mx-auto px-3 md:px-5 py-4 md:py-5">{children}</main>
-        <footer className="border-t border-edge py-3 px-3 text-center text-[11px] text-muted">
-          RitualLens — privacy-first process intelligence · raw PII never leaves the device · synthetic demo tenant
-        </footer>
+        <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-8 pb-12 pt-10" tabIndex={-1}>
+          {children}
+        </main>
       </div>
-      {archOpen && <ArchitectureDrawer onClose={() => setArchOpen(false)} />}
-      {settingsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center" onClick={() => setSettingsOpen(false)}>
-          <div className="panel p-5 w-[420px]" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-semibold mb-1">Bring your own OpenRouter key</h3>
-            <p className="text-xs text-muted mb-3">
-              Optional. Sent only as an <code className="font-mono">x-openrouter-key</code> header with synthesis requests — never logged, never persisted server-side.
+      {helpOpen && (
+        <AccessibleDialog title="How this demo handles data" onClose={() => setHelpOpen(false)}>
+          <div className="mt-3 text-sm leading-relaxed text-muted">
+            <p>
+              This design target uses synthetic invoice activity. In RitualLens, detected sensitive details are replaced locally before activity is saved. Stitching shows how grouping works; Quality checks grouping accuracy and private-detail leakage.
             </p>
-            <input
-              type="password"
-              value={byokKey}
-              onChange={(e) => setByokKey(e.target.value)}
-              placeholder="sk-or-…"
-              className="w-full bg-obsidian border border-edge rounded-md px-3 py-2 text-sm font-mono outline-none focus:border-telemetry"
-            />
-            <div className="flex justify-end gap-2 mt-4">
-              <button className="btn" onClick={() => { setByokKey(""); setSettingsOpen(false); }}>Clear</button>
-              <button className="btn btn-primary" onClick={() => setSettingsOpen(false)}>Done</button>
-            </div>
           </div>
-        </div>
+          <div className="mt-5 flex justify-end">
+            <Button variant="secondary" onClick={() => setHelpOpen(false)} className="!border-telemetry !text-telemetry">
+              Close
+            </Button>
+          </div>
+          <div className="mt-5 space-y-3 border-t border-edge pt-4">
+            <Disclosure title="Advanced connection settings">
+              <label className="block text-sm font-medium text-ink" htmlFor="byok-key">
+                Bring your own OpenRouter key
+              </label>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Optional. Sent only as an <code className="font-mono">x-openrouter-key</code> header with synthesis requests — never logged or persisted server-side.
+              </p>
+              <div className="mt-3 flex gap-2">
+                <input
+                  id="byok-key"
+                  type="password"
+                  value={byokKey}
+                  onChange={(event) => setByokKey(event.target.value)}
+                  placeholder="sk-or-…"
+                  className="input min-w-0 flex-1 font-mono"
+                />
+                <Button variant="quiet" onClick={() => setByokKey("")}>Clear</Button>
+              </div>
+            </Disclosure>
+            <Disclosure title="How RitualLens works in detail">
+              <div className="space-y-3">
+                {ARCHITECTURE_SECTIONS.map((section) => (
+                  <section key={section.title} className="rounded-md border border-edge bg-obsidian/60 p-3">
+                    <h3 className="text-sm font-semibold text-ink">{section.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-muted">{section.body}</p>
+                    <p className="mt-2 border-t border-edge/70 pt-2 font-mono text-[11px] leading-relaxed text-telemetry">{section.proof}</p>
+                  </section>
+                ))}
+              </div>
+            </Disclosure>
+          </div>
+        </AccessibleDialog>
       )}
     </ByokContext.Provider>
   );
