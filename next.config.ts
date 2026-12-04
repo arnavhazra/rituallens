@@ -6,7 +6,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "sharp"],
   eslint: { ignoreDuringBuilds: false },
   async rewrites() {
-    return [{ source: "/v1", destination: "/rituals" }];
+    return [
+      { source: "/v1", destination: "/rituals" },
+      { source: "/v1/:path*", destination: "/:path*" },
+    ];
   },
   async redirects() {
     return [
