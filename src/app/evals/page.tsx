@@ -192,6 +192,22 @@ export default function EvalsPage() {
     );
   }
 
+  const runConfiguration = (
+    <div className="border-t border-edge pt-4">
+      <h3 className="text-sm font-semibold text-ink">Run configuration</h3>
+      <div className="mt-3 grid grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="quality-gap" className="text-sm text-muted">inactivity gap — {gap}s</label>
+          <input id="quality-gap" type="range" min={30} max={600} step={10} value={gap} onChange={(e) => setGap(Number(e.target.value))} className="mt-2 w-full" />
+        </div>
+        <div>
+          <label htmlFor="quality-threshold" className="text-sm text-muted">context-aware stitch threshold — {threshold.toFixed(2)}</label>
+          <input id="quality-threshold" type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="mt-2 w-full" />
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div>
       <PageHeader
@@ -308,22 +324,13 @@ export default function EvalsPage() {
                   </div>
                 ))}
               </div>
-              <div className="border-t border-edge pt-4">
-                <h3 className="text-sm font-semibold text-ink">Run configuration</h3>
-                <div className="mt-3 grid grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="quality-gap" className="text-sm text-muted">inactivity gap — {gap}s</label>
-                    <input id="quality-gap" type="range" min={30} max={600} step={10} value={gap} onChange={(e) => setGap(Number(e.target.value))} className="mt-2 w-full" />
-                  </div>
-                  <div>
-                    <label htmlFor="quality-threshold" className="text-sm text-muted">context-aware stitch threshold — {threshold.toFixed(2)}</label>
-                    <input id="quality-threshold" type="range" min={0.6} max={0.92} step={0.01} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="mt-2 w-full" />
-                  </div>
-                </div>
-              </div>
+              {runConfiguration}
             </div>
           ) : (
-            <p className="text-sm text-muted">No technical metrics recorded yet. Run a quality check to inspect boundary precision, recall, and redaction counts.</p>
+            <div className="space-y-5">
+              <p className="text-sm text-muted">No technical metrics recorded yet. Configure and run a quality check to inspect boundary precision, recall, and redaction counts.</p>
+              {runConfiguration}
+            </div>
           )}
         </Disclosure>
 
