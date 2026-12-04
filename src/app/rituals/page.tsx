@@ -442,7 +442,7 @@ export default function RitualsPage() {
                 <span className="font-semibold text-ink">{selected.session_count} observed sessions</span>
                 <span className="text-muted">Average <span className="font-semibold text-ink">{formatAverage(selected.avg_duration_seconds)}</span></span>
                 <span className="text-muted">Estimated <span className="font-semibold text-telemetry">{selected.weekly_hours_recoverable.toFixed(1)}h/week</span> recoverable</span>
-                <button type="button" className="text-sm font-medium text-telemetry underline-offset-4 hover:underline" onClick={() => document.getElementById("workflow-technical-details")?.scrollIntoView({ behavior: "smooth" })}>View assumptions</button>
+                <button type="button" className="inline-flex min-h-10 items-center text-sm font-medium text-telemetry underline-offset-4 hover:underline" onClick={() => document.getElementById("workflow-technical-details")?.scrollIntoView({ behavior: "smooth" })}>View assumptions</button>
               </div>
             </Panel>
 
@@ -586,6 +586,20 @@ function SimplifiedProcessMap({ selected, mode, onInspect }: { selected: Cluster
   const mainNodes = mainActions.map((action) => byAction.get(action)).filter((node): node is DfgNode => Boolean(node));
   const detourNodes = detourActions.map((action) => byAction.get(action)).filter((node): node is DfgNode => Boolean(node));
   const interruption = selected.dfg.nodes.find((node) => /slack|email/.test(node.action));
+  const nodeById = new Map(selected.dfg.nodes.map((node) => [node.id, node]));
+  const detourActionSet = new Set(detourActions);
+  const entryEdge = selected.dfg.edges
+    .filter((edge) => edge.kind !== "golden")
+    .map((edge) => ({ edge, source: nodeById.get(edge.source), target: nodeById.get(edge.target) }))
+    .filter((item) => item.source && item.target && mainActionSet.has(item.source.action) && detourActionSet.has(item.target.action))
+    .sort((a, b) => b.edge.count - a.edge.count)[0];
+  const resumeEdge = selected.dfg.edges
+    .filter((edge) => edge.kind !== "golden")
+    .map((edge) => ({ edge, source: nodeById.get(edge.source), target: nodeById.get(edge.target) }))
+    .filter((item) => item.source && item.target && detourActionSet.has(item.source.action) && mainActionSet.has(item.target.action))
+    .sort((a, b) => b.edge.count - a.edge.count)[0];
+  const detourEntryLabel = entryEdge?.source ? actionLabel(entryEdge.source.action, entryEdge.source.label) : null;
+  const detourResumeLabel = resumeEdge?.target ? actionLabel(resumeEdge.target.action, resumeEdge.target.label) : null;
   const showMain = mode !== "exception";
   const showDetours = mode !== "golden";
 
@@ -619,7 +633,7 @@ function SimplifiedProcessMap({ selected, mode, onInspect }: { selected: Cluster
       )}
       {showDetours && detourNodes.length > 0 && (
         <div>
-          <p className="mb-2 text-sm font-medium text-bottleneck">↳ Detour at Copy invoice total</p>
+          {detourEntryLabel && <p className="mb-2 text-sm font-medium text-bottleneck">↳ Detour at {detourEntryLabel}</p>}
           <div className="grid grid-cols-3 items-center gap-2">
             {detourNodes.map((node, index) => (
               <div key={node.id} className="flex items-center gap-2">
@@ -628,7 +642,7 @@ function SimplifiedProcessMap({ selected, mode, onInspect }: { selected: Cluster
               </div>
             ))}
           </div>
-          <p className="mt-2 text-right text-sm text-bottleneck">↱ Resume at Approve bill</p>
+          {detourResumeLabel && <p className="mt-2 text-right text-sm text-bottleneck">↱ Resume at {detourResumeLabel}</p>}
         </div>
       )}
       {showDetours && interruption && (
@@ -637,7 +651,7 @@ function SimplifiedProcessMap({ selected, mode, onInspect }: { selected: Cluster
             <span className="flex items-center gap-2 font-medium text-ink"><Icon name="bell" className="h-4 w-4 text-muted" /> {actionLabel(interruption.action, interruption.label)}</span>
             <span className="mt-1 block text-xs text-muted">Not part of the main workflow</span>
           </button>
-          <span className="text-sm text-muted">Seen between invoice steps</span>
+          <span className="text-sm text-muted">Seen between workflow steps</span>
         </div>
       )}
       {mainNodes.length === 0 && <p className="text-sm text-muted">No process steps are available for this workflow yet.</p>}

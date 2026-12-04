@@ -83,7 +83,7 @@ export default function AgentPage() {
   const [embedProvenance, setEmbedProvenance] = useState<"minilm" | "fallback" | null>(null);
   const [nerProgress, setNerProgress] = useState(0);
   const [rawPiiBytes, setRawPiiBytes] = useState(0);
-  const [commitState, setCommitState] = useState<null | { ok: boolean; text: string }>(null);
+  const [commitState, setCommitState] = useState<null | { ok: boolean; text: string; source?: "review" | "import" }>(null);
   const [committing, setCommitting] = useState(false);
   const [nerStatus, setNerStatus] = useState<"off" | "loading" | "on" | "unavailable">("off");
   const [nerStats, setNerStats] = useState<{ ms: number; caught: number }>({ ms: 0, caught: 0 });
@@ -331,6 +331,7 @@ export default function AgentPage() {
       if (!res.ok) throw new Error(json.message ?? json.error ?? "ingest failed");
       setCommitState({
         ok: true,
+        source: "review",
         text: `accepted ${json.accepted} · auto-embedded ${json.embedding?.auto_embedded ?? 0} server-side · ${json.sessions_reconstructed} sessions reconstructed · rituals matched: ${json.matched_rituals.join(", ") || "none yet"}`,
       });
       if (json.matched_rituals?.length) {
@@ -520,7 +521,7 @@ export default function AgentPage() {
           : `rejected: ${json.error} (${res.status})`;
         setDragState({ rows: rows.length, errors, result: receipt });
         if (res.ok) {
-          setCommitState({ ok: true, text: `accepted ${json.accepted} · auto-embedded ${json.embedding?.auto_embedded ?? 0} server-side · ${json.sessions_reconstructed ?? 0} sessions reconstructed · rituals matched: ${json.matched_rituals.join(", ") || "none yet"}` });
+          setCommitState({ ok: true, source: "import", text: `accepted ${json.accepted} · auto-embedded ${json.embedding?.auto_embedded ?? 0} server-side · ${json.sessions_reconstructed ?? 0} sessions reconstructed · rituals matched: ${json.matched_rituals.join(", ") || "none yet"}` });
           setView("success");
         } else {
           setImportError({ message: `The file was valid JSON/CSV, but the server rejected it: ${json.error ?? res.status}` });
@@ -555,7 +556,7 @@ export default function AgentPage() {
   const embeddingActive = replayStarted || captureActive || events.length > 0;
   const embeddingLabel = embedProvenance === "fallback" ? "Fallback: n-gram" : embeddingActive ? "Active · On-Device MiniLM-q8" : "Ready · Local MiniLM-q8";
   const embeddingBadgeClass = embedProvenance === "fallback" ? "badge-warn" : "badge-pass";
-  const elapsedSeconds = Math.min(12, Math.floor(replayClock / 1000));
+  const elapsedSeconds = replayDone ? 12 : Math.min(12, Math.floor(replayClock / 1000));
   const latestReplayLines = replayIdx >= 0 ? REPLAY_SCRIPT.slice(Math.max(0, replayIdx - 2), replayIdx + 1) : [];
   const canonicalReviewLines = [REPLAY_SCRIPT[1], REPLAY_SCRIPT[3], REPLAY_SCRIPT[6]].map((line) => line.hint);
   const canonicalRows = canonicalReviewLines
@@ -655,7 +656,7 @@ export default function AgentPage() {
         <Panel className="mt-6 p-5">
           <h2 className="text-base font-semibold text-ink">Privacy receipt</h2>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            Original activity text stayed on this device; cleaned activity with simplified readable tokens such as <span className="text-telemetry">[invoice]</span>, <span className="text-telemetry">[purchase order]</span>, and <span className="text-telemetry">[amount range]</span> was sent after review.
+            Original activity text stayed on this device; cleaned activity with simplified readable tokens such as <span className="text-telemetry">[invoice]</span>, <span className="text-telemetry">[purchase order]</span>, and <span className="text-telemetry">[amount range]</span> was sent{commitState.source === "import" ? "" : " after review"}.
           </p>
           <p className="mt-4 border-t border-edge pt-4 font-mono text-xs leading-relaxed text-muted">{commitState.text}</p>
         </Panel>

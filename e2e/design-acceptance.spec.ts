@@ -125,6 +125,45 @@ const invoiceCluster = {
   },
 };
 
+const chargebackCluster: typeof invoiceCluster = {
+  ...invoiceCluster,
+  id: "22222222-2222-4222-8222-222222222222",
+  ritual_key: "chargeback-refund-triage",
+  name: "Chargeback Refund Triage",
+  business_purpose: "Assemble and submit dispute evidence.",
+  sop: {
+    ...invoiceCluster.sop,
+    ritual_name: "Chargeback Refund Triage",
+    business_purpose: "Assemble and submit dispute evidence.",
+    trigger_condition: "A chargeback is opened.",
+    bottlenecks: [{ step: "escalation_pingpong", issue: "Tier-2 re-brief repeats evidence gathering.", weekly_cost_hours: 1.8 }],
+    shadow_it_workaround: "Tier-2 escalation re-briefing loop.",
+  },
+  blueprint: {
+    ...invoiceCluster.blueprint,
+    ritual_name: "Chargeback Refund Triage",
+    human_in_the_loop_gates: ["Final card-network submission"],
+    rollback_strategy: "Network submission is final and cannot be reversed automatically.",
+  },
+  weekly_hours_recoverable: 1.8,
+  dfg: {
+    nodes: [
+      node("c1", "dispute_created", "Open chargeback dispute"),
+      node("c2", "evidence_gather", "Gather evidence"),
+      node("c3", "escalation_log", "Log escalation"),
+      node("c4", "submit", "Submit evidence"),
+      node("c5", "escalation_pingpong", "Tier-2 re-brief"),
+    ],
+    edges: [
+      { source: "c1", target: "c2", count: 10, pct: 1, kind: "golden" },
+      { source: "c2", target: "c3", count: 10, pct: 1, kind: "golden" },
+      { source: "c3", target: "c4", count: 6, pct: 0.6, kind: "golden" },
+      { source: "c3", target: "c5", count: 4, pct: 0.4, kind: "shadow" },
+      { source: "c5", target: "c4", count: 4, pct: 1, kind: "exception" },
+    ],
+  },
+};
+
 function bootstrapFixture(clusters = [invoiceCluster], evalRuns: unknown[] = []) {
   return {
     clusters,
@@ -204,6 +243,7 @@ test("capture run pause resume stop review save success and privacy boundary cop
   await expect(page.getByRole("dialog", { name: "Stop the sample demo?" })).toBeVisible();
   await page.getByRole("button", { name: "Keep running" }).click();
   await page.waitForTimeout(12500);
+  await expect(page.getByText("12 of 12 seconds")).toBeVisible();
   await page.getByRole("button", { name: "Review privacy" }).first().click();
   await expect(page.getByRole("heading", { name: "Review what will be sent" })).toBeVisible();
   const original = page.getByTestId("original-local-panel");
@@ -215,6 +255,7 @@ test("capture run pause resume stop review save success and privacy boundary cop
   await expect(page.getByText("Saving cleaned sample…")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sample saved", exact: true })).toBeVisible();
   await expect(page.getByText("The server confirmed the save.")).toBeVisible();
+  await expect(page.getByText(/was sent after review/)).toBeVisible();
 });
 
 test("valid sample import is scrubbed locally and confirms server save", async ({ page }) => {
@@ -249,6 +290,8 @@ test("valid sample import is scrubbed locally and confirms server save", async (
   expect(outbound).not.toContain("123-45-6789");
   expect(outbound).toContain("<SSN_");
   expect(outbound).not.toContain("stale-imported-model");
+  await expect(page.getByText(/was sent\./)).toBeVisible();
+  await expect(page.getByText(/was sent after review/)).toHaveCount(0);
 });
 
 test("capture save failure is uncertain and import failure recovers honestly", async ({ page }) => {
@@ -272,10 +315,11 @@ test("capture save failure is uncertain and import failure recovers honestly", a
 
 test("workflow empty failure populated and automation-plan states are truthful", async ({ page }) => {
   let mode = "empty";
+  let clusters = [invoiceCluster];
   await page.unroute("**/api/bootstrap");
   await page.route("**/api/bootstrap", async (route) => {
     if (mode === "fail") return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "failed" }) });
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify(bootstrapFixture(mode === "empty" ? [] : [invoiceCluster])) });
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(bootstrapFixture(mode === "empty" ? [] : clusters)) });
   });
 
   await page.goto("/rituals");
@@ -293,12 +337,25 @@ test("workflow empty failure populated and automation-plan states are truthful",
   await expect(page.getByText("12 observed sessions")).toBeVisible();
   await expect(page.getByText("8m 27s")).toBeVisible();
   await expect(page.getByText("3.5h/week")).toBeVisible();
+  const segmentedHeights = await page.locator(".segmented button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().height));
+  expect(Math.min(...segmentedHeights)).toBeGreaterThanOrEqual(40);
+  const assumptionsHeight = await page.getByRole("button", { name: "View assumptions" }).evaluate((button) => button.getBoundingClientRect().height);
+  expect(assumptionsHeight).toBeGreaterThanOrEqual(40);
   await expect(page.getByText("Replace or control the spreadsheet currency check")).toBeVisible();
   await page.getByRole("button", { name: "Review automation plan" }).click();
   await expect(page.getByRole("heading", { name: "Invoice automation plan" })).toBeVisible();
   await expect(page.getByText("Human approval gate")).toBeVisible();
   await expect(page.getByText("This is a proposal. RitualLens does not execute payments or change connected apps.")).toBeVisible();
   await expect(page.getByText("Deploy automation")).toHaveCount(0);
+
+  clusters = [invoiceCluster, chargebackCluster];
+  await page.goto("/rituals");
+  await page.getByRole("button", { name: "Chargeback triage" }).click();
+  await page.getByRole("button", { name: "Detours" }).click();
+  await expect(page.getByText("Detour at Log escalation")).toBeVisible();
+  await expect(page.getByText("Resume at Submit evidence")).toBeVisible();
+  await expect(page.getByText("Detour at Copy invoice total")).toHaveCount(0);
+  await expect(page.getByText("Resume at Approve bill")).toHaveCount(0);
 });
 
 test("stitching disclosures, labels, live comparison, and stale failure state", async ({ page }) => {
