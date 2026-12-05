@@ -36,12 +36,12 @@ export function Shell({ children }: { children: ReactNode }) {
       </a>
       <div className="flex min-h-screen flex-col bg-obsidian text-ink antialiased">
         <header className="h-16 w-full border-b border-edge bg-obsidian">
-          <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-8">
-            <div className="flex items-center gap-10">
+          <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-8">
+            <div className="flex min-w-0 items-center gap-4 sm:gap-10">
               <Link href="/rituals" className="inline-flex min-h-11 items-center rounded px-1 text-lg font-semibold tracking-tight text-ink">
                 RitualLens
               </Link>
-              <nav aria-label="Primary" className="flex items-center gap-7">
+              <nav aria-label="Primary" className="flex min-w-0 items-center gap-3 overflow-x-auto sm:gap-7">
                 {NAV.map((item) => {
                   const active = pathname.startsWith(item.href);
                   return (
@@ -49,7 +49,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       key={item.href}
                       href={item.href}
                       aria-current={active ? "page" : undefined}
-                      className={`inline-flex min-h-11 items-center rounded border-b-2 pb-1 text-sm transition-colors ${
+                      className={`inline-flex min-h-11 shrink-0 items-center rounded border-b-2 pb-1 text-sm transition-colors ${
                         active ? "border-telemetry font-semibold text-telemetry" : "border-transparent font-medium text-muted hover:text-ink"
                       }`}
                     >
@@ -60,14 +60,14 @@ export function Shell({ children }: { children: ReactNode }) {
               </nav>
             </div>
             <div className="flex items-center gap-6">
-              <span className="text-sm font-medium text-muted">Demo data</span>
+              <span className="hidden text-sm font-medium text-muted sm:inline">Demo data</span>
               <button type="button" className="inline-flex min-h-11 items-center rounded px-2 text-sm font-medium text-muted transition-colors hover:text-ink" onClick={() => setHelpOpen(true)}>
                 Help
               </button>
             </div>
           </div>
         </header>
-        <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-8 pb-12 pt-10" tabIndex={-1}>
+        <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-12 pt-10 sm:px-8" tabIndex={-1}>
           {children}
         </main>
       </div>

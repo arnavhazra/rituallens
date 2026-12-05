@@ -8,7 +8,7 @@ export function getDatabaseUrl(): string {
   return url;
 }
 
-let pgClient: { query: (t: string, p?: unknown[]) => Promise<{ rows: unknown[] }> } | null = null;
+let pgClient: { query: (t: string, p?: unknown[]) => Promise<{ rows: unknown[] }>; end?: () => Promise<void> } | null = null;
 
 export function makeRunner(): SqlRunner {
   const url = getDatabaseUrl();
@@ -18,9 +18,7 @@ export function makeRunner(): SqlRunner {
       async query<T>(text: string, params?: unknown[]): Promise<T[]> {
         if (!pgClient) {
           const pg = await import("pg");
-          const client = new pg.default.Client({ connectionString: url });
-          await client.connect();
-          pgClient = client;
+          pgClient = new pg.default.Pool({ connectionString: url, max: 4 });
         }
         const res = await pgClient.query(text, params as never[]);
         return res.rows as T[];
@@ -30,7 +28,7 @@ export function makeRunner(): SqlRunner {
   const sql = neon(url);
   return {
     async query<T>(text: string, params?: unknown[]): Promise<T[]> {
-      const rows = await sql(text, (params ?? []) as never[]);
+      const rows = await sql.query(text, (params ?? []) as never[]);
       return rows as T[];
     },
   };

@@ -317,14 +317,14 @@ export default function PipelinePage() {
             </div>
           </Disclosure>
         )}
-        <Disclosure title="Advanced synthetic chaos generator">
+        <Disclosure title="Advanced stress-test generator">
           <div className="flex flex-wrap items-end gap-4">
             <div>
-              <label htmlFor="chaos-interleaving" className="text-sm text-muted">interleaving — {Math.round(chaos.interleaving * 100)}%</label>
+              <label htmlFor="chaos-interleaving" className="text-sm text-muted">Workflow interleaving — {Math.round(chaos.interleaving * 100)}%</label>
               <input id="chaos-interleaving" type="range" min={0} max={0.6} step={0.05} value={chaos.interleaving} onChange={(e) => setChaos({ ...chaos, interleaving: Number(e.target.value) })} className="mt-2 w-36" />
             </div>
             <div>
-              <label htmlFor="chaos-pii" className="block text-sm text-muted">pii density</label>
+              <label htmlFor="chaos-pii" className="block text-sm text-muted">Private-detail density</label>
               <select id="chaos-pii" value={chaos.pii} onChange={(e) => setChaos({ ...chaos, pii: e.target.value })} className="input mt-2">
                 <option>low</option>
                 <option>medium</option>
@@ -332,13 +332,13 @@ export default function PipelinePage() {
               </select>
             </div>
             <div>
-              <label htmlFor="chaos-noise" className="block text-sm text-muted">ui noise / typos</label>
+              <label htmlFor="chaos-noise" className="block text-sm text-muted">UI noise and typos</label>
               <select id="chaos-noise" value={chaos.noise} onChange={(e) => setChaos({ ...chaos, noise: e.target.value })} className="input mt-2">
                 <option>low</option>
                 <option>high</option>
               </select>
             </div>
-            <Button variant="primary" onClick={generateChaos} disabled={chaosBusy}>{chaosBusy ? "Generating chaos dataset…" : "Generate chaos dataset"}</Button>
+            <Button variant="primary" onClick={generateChaos} disabled={chaosBusy}>{chaosBusy ? "Generating stress-test dataset…" : "Generate stress-test dataset"}</Button>
           </div>
           {chaosResult && <p className="mt-3 font-mono text-xs text-telemetry">{chaosResult}</p>}
         </Disclosure>
