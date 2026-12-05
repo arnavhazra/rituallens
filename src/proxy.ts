@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-function allowedOrigins(): string[] {
+function configuredOrigins(): string[] {
   return (process.env.RITUALLENS_ALLOWED_ORIGINS ?? "")
     .split(",")
     .map((origin) => origin.trim())
@@ -14,20 +14,26 @@ const corsHeaders = {
 
 export function proxy(request: NextRequest) {
   const origin = request.headers.get("origin") ?? "";
-  const isAllowedOrigin = origin.length > 0 && allowedOrigins().includes(origin);
+  const isSameOrigin = origin.length > 0 && origin === request.nextUrl.origin;
+  const isConfiguredOrigin = origin.length > 0 && configuredOrigins().includes(origin);
+  const isTrustedOrigin = isSameOrigin || isConfiguredOrigin;
 
   if (request.method === "OPTIONS") {
     return new NextResponse(null, {
       status: 204,
       headers: {
-        ...(isAllowedOrigin ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {}),
+        ...(isTrustedOrigin ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {}),
         ...corsHeaders,
       },
     });
   }
 
+  if (origin.length > 0 && !isTrustedOrigin) {
+    return NextResponse.json({ error: "origin_not_allowed" }, { status: 403 });
+  }
+
   const response = NextResponse.next();
-  if (isAllowedOrigin) {
+  if (isConfiguredOrigin) {
     response.headers.set("Access-Control-Allow-Origin", origin);
     response.headers.set("Vary", "Origin");
   }
