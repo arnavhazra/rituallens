@@ -19,11 +19,10 @@ export async function connectSql(): Promise<SqlCallable> {
   if (!url) throw new Error("DATABASE_URL is not configured");
   if (url.includes("neon.tech") || url.includes("neon.build")) {
     const sql = neon(url);
-    return async (text, params) => (await sql(text, (params ?? []) as never[])) as unknown[];
+    return async (text, params) => (await sql.query(text, (params ?? []) as never[])) as unknown[];
   }
   const pg = await import("pg");
-  const client = new pg.default.Client({ connectionString: url });
-  await client.connect();
+  const client = new pg.default.Pool({ connectionString: url, max: 4 });
   activeClient = client;
   return async (text, params) => (await client.query(text, params as never[])).rows as unknown[];
 }

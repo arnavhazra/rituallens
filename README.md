@@ -1,68 +1,117 @@
 # RitualLens
 
-Privacy-first process-intelligence platform for telemetry ingestion, SQL session reconstruction, ritual discovery, automation blueprinting, and CI evaluation gates.
+Privacy-first process-intelligence prototype for turning redacted desktop telemetry into inspectable workflow evidence, stitching comparisons, automation drafts, and regression-gated quality checks.
 
-## Run
+![RitualLens workflows](docs/assets/hero.png)
 
-```bash
-pnpm install
-cp .env.example .env
-pnpm db:setup
-pnpm seed
-pnpm dev
-```
+## Quickstart
 
-## Test
+Requires Node.js 22.13+ or 24+, pnpm 12, and Docker for the local pgvector database.
 
 ```bash
-pnpm test
-pnpm eval:ci
+cp .env.example .env.local
+make setup
+make seed
+make dev
 ```
 
-## Reproducible numbers
+Open `http://localhost:3000/v1`. The stable iteration links are `/v0` for the preserved pre-redesign deployment redirect and `/v1` for the redesigned operator interface.
 
-- `22` test cases across Vitest and Playwright: `pnpm test` plus `pnpm smoke -- --list`
-- `0.909` hybrid BCubed F1, the lowest score across 3 fixture datasets: `pnpm eval:ci`
-- `+0.275` lift over the naive baseline, the lowest margin across 3 fixture datasets: `pnpm eval:ci`
+`make seed` starts the local Postgres container, applies `sql/`, generates deterministic synthetic telemetry, redacts it, embeds it, sessionizes it, clusters workflows, and writes evaluation history. No OpenRouter key is required.
 
+## Demo mode vs live-provider mode
 
----
+| Mode | What happens | What it proves | What it does not prove |
+|---|---|---|---|
+| Zero-key demo | Uses deterministic synthetic invoice telemetry and deterministic fallbacks | Privacy boundary, ingestion contract, SQL reconstruction, workflow evaluation, operator workflow | Production accuracy, native desktop collection, live enterprise data quality |
+| OpenRouter/BYOK | Uses configured provider fallback chains with cache/provenance metadata | Provider orchestration and structured-output handling | Automation correctness without human approval |
 
-# RitualLens
+The canonical browser demo does **not** record the user's desktop. Browser-mediated screen/tab capture is experimental rather than a native always-on desktop collector.
 
-Privacy-first desktop process intelligence: telemetry ingestion, hybrid session reconstruction, ritual discovery, automation blueprinting, and regression-gated evaluation — backed by isolated Neon Postgres (pgvector) and deployed on Vercel.
+## Why it exists
 
-## Stack
+Back-office process mining usually requires sensitive desktop telemetry before it can prove value. RitualLens tests a narrower boundary: detect sensitive details before save, independently re-audit at ingestion, reject the whole batch if raw PII remains, and evaluate whether context-aware session reconstruction beats time-only grouping.
 
-- Next.js 15 / React 19 / Tailwind v4 — product shell (`/rituals`, `/agent`, `/pipeline`, `/evals`)
-- `src/engine/` — framework-agnostic core (zero Next/React imports): privacy scrubber, embeddings, synthetic chaos generator, eval math, DFG construction
-- `sql/001_schema.sql` + `sql/002_hybrid_sessionize.sql` — all database logic in inspectable declarative SQL (no ORM); `src/server/sql-text.gen.ts` is mechanically generated from them for serverless bundling
-- Neon Postgres + pgvector 0.8 (`vector(384)`, HNSW `vector_cosine_ops`)
-- Xenova/all-MiniLM-L6-v2 q8 embeddings — same vector space in browser worker, seed pipeline, and server-side auto-embed
-- OpenRouter modality-aware fallback chains with Neon `llm_cache`, strict Zod validation, honest provenance badges
+### Tradeoffs
 
-## Commands
+- SQL session reconstruction is inspectable and reproducible, but production scale requires tenant partitioning and workload benchmarking.
+- Deterministic scrubbing is explainable, but incomplete; it is not a universal PII classifier.
+- Vector embeddings help connect interrupted work, while benchmark correctness still comes from measured grouping metrics rather than model branding.
+- HNSW indexes exist for scale exploration, but the benchmark path prefers auditable exact per-dataset scans where appropriate.
 
+### Non-goals
+
+- No native always-on desktop collector.
+- No autonomous deployment or execution of business automation.
+- No production privacy certification.
+- No claim that synthetic benchmark scores transfer directly to customer data.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  capture[Browser capture or synthetic replay] --> scrub[Client-side deterministic scrubber]
+  scrub --> ingest[POST /api/ingest/events]
+  ingest --> audit[Server residual-PII audit]
+  audit -->|violations| reject[HTTP 422: reject entire batch]
+  audit -->|clean| raw[(raw_events)]
+  raw --> embed[MiniLM embedding space]
+  embed --> sessionize[Inspectable hybrid SQL sessionizer]
+  sessionize --> sessions[(discovered_sessions)]
+  sessions --> clusters[Workflow clustering and deterministic fallbacks]
+  clusters --> ui[Workflows, Stitching, Quality operator UI]
+  clusters --> draft[Review-only automation blueprint]
+  sessionize --> eval[Regression evaluation]
+  eval --> gates[CI privacy and grouping gates]
 ```
-pnpm install
-pnpm run db:setup    # apply schema to DATABASE_URL
-pnpm run seed        # generate → scrub → embed → persist → sessionize → cluster → eval history
-pnpm run dev
-pnpm run lint / typecheck / test / build
-pnpm run eval:ci     # regression gates — exits nonzero on failure
-pnpm run smoke       # playwright smoke against local/production
+
+More detail: `docs/ARCHITECTURE.md` and `docs/adr/`.
+
+## Verified local evidence
+
+Commands run against the hardening branch with local pgvector Postgres:
+
+```bash
+make lint       # ESLint
+make typecheck  # TypeScript
+make test       # Vitest
+make build      # Next.js production build
+make eval       # privacy and grouping regression gates
+make smoke      # local route smoke
+make audit      # production dependency audit
 ```
 
-## CI gates (`.github/workflows/eval-gate.yml`)
+Latest local deterministic eval gate after the dependency/security upgrade:
 
-- FAIL if `pii_leakage_rate > 0`
-- FAIL if `hybrid_bcubed_f1 < 0.80`
-- FAIL if `hybrid_bcubed_f1 <= naive_bcubed_f1 + 0.15`
+| Dataset | Events | Naive B-Cubed F1 | Context-aware B-Cubed F1 | Margin | PII leakage |
+|---|---:|---:|---:|---:|---:|
+| AP 3-Way Invoice Reconciliation | 139 | 0.539 | 0.933 | +0.395 | 0 |
+| Vendor Onboarding & KYC Compliance | 108 | 0.588 | 0.979 | +0.390 | 0 |
+| Enterprise Chargeback & Refund Triage | 96 | 0.634 | 0.909 | +0.275 | 0 |
 
-## Ingestion contract
+Gates fail if PII leakage is nonzero, context-aware F1 drops below 0.80, or the margin over naive grouping is not above 0.15. These are synthetic benchmark facts, not production certification.
 
-`POST /api/ingest/events` accepts `DesktopTelemetryEventSchema` batches. Redaction is mandatory client-side; the server re-audits and hard-rejects residual raw PII with HTTP 422 (nothing partial persists). `embedding`/`embedding_model` are optional — the server embeds missing vectors with the same MiniLM q8 space so external collectors are plug-and-play. See `sample-desktop-telemetry.jsonl`.
+## Configuration
 
-## Environment
+| Variable | Required | Purpose |
+|---|---:|---|
+| `DATABASE_URL` | yes | Postgres/pgvector connection string. `.env.example` targets the local Docker database. |
+| `OPENROUTER_API_KEY` | no | Server-side provider key. Empty keeps the deterministic local path; BYOK is supported in the UI. |
+| `RITUALLENS_ALLOWED_ORIGINS` | no | Comma-separated trusted browser origins for API CORS. Empty means same-origin only. |
+| `PII_SALT` | production yes | Salt/pepper for deterministic entity anchors. Use a customer-held secret in real deployment. |
 
-Copy `.env.example` → `.env.local`. `DATABASE_URL` (Neon, pgvector) and `OPENROUTER_API_KEY` (optional; BYOK supported from the settings modal).
+## Directory map
+
+| Path | Purpose |
+|---|---|
+| `src/app/agent` | Capture review and ingestion workflow |
+| `src/app/rituals` | Workflow evidence, SOP, and automation draft UI |
+| `src/app/pipeline` | Stitching/sessionization comparison |
+| `src/app/evals` | Quality and regression evidence |
+| `src/app/api` | Validated transport endpoints |
+| `src/engine` | Framework-independent privacy, embedding, clustering, eval, and synthetic-data logic |
+| `src/server` | Database, evaluation orchestration, rate limiting, and provider fallbacks |
+| `sql` | Inspectable schema and hybrid sessionization SQL |
+| `scripts` | Database setup, deterministic seed, evaluation, and smoke utilities |
+| `e2e` | Playwright smoke, privacy-boundary, and design-acceptance tests |
+| `design-handoff` | Accepted redesign packet and product-truth constraints |

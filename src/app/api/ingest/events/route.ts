@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { neon } from "@neondatabase/serverless";
 import { IngestBatchSchema } from "@/engine/schemas";
 import { auditResidualPii } from "@/engine/privacy";
 import { embedTexts, NGRAM_TAG } from "@/engine/embeddings";
 import { parseSqlSections, runSessionizer } from "@/engine/sessionizer";
-import { makeRunner, getDatabaseUrl, toVectorLiteral } from "@/server/db";
+import { makeRunner, toVectorLiteral } from "@/server/db";
 import { rateLimit, clientIp } from "@/server/ratelimit";
 import { inferRitualKey } from "@/server/rituals";
 import { SESSIONIZE_SQL } from "@/server/sql-text.gen";
@@ -52,8 +51,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const sql = neon(getDatabaseUrl());
-  const runner = makeRunner();
+  const sql = makeRunner();
 
   // plug-and-play embedding: collectors may post redacted telemetry without
   // pre-computed vectors — the server embeds with the same canonical space.
@@ -72,14 +70,14 @@ export async function POST(req: Request) {
   // resolve target dataset: explicit id or the shared organic ingestion stream
   let datasetId = batch.dataset_id;
   if (!datasetId) {
-    const existing = await sql(
+    const existing = await sql.query(
       `select id from datasets where kind = 'ingested' and name = 'Live Desktop Ingestion' limit 1`,
       []
     );
     if ((existing as unknown[]).length > 0) {
       datasetId = (existing[0] as { id: string }).id;
     } else {
-      const ins = await sql(
+      const ins = await sql.query(
         `insert into datasets (name, description, kind) values ('Live Desktop Ingestion', 'Organic telemetry ingested through POST /api/ingest/events', 'ingested') returning id`,
         []
       );
@@ -100,7 +98,7 @@ export async function POST(req: Request) {
     const auto = embeddedVectors.get(i);
     const vector = e.embedding ?? auto?.vector ?? null;
     const model = e.embedding ? (e.embedding_model ?? NGRAM_TAG) : (auto?.model ?? NGRAM_TAG);
-    await sql(INSERT, [
+    await sql.query(INSERT, [
       datasetId, e.actor_id, e.ts, e.app_name, e.app_bundle_id, e.ax_role, e.ax_path, e.url_domain,
       e.window_title_redacted, e.event_type, e.ui_element_hint, e.visual_caption, e.idle_ms,
       e.keyframe_diff_pct, JSON.stringify(e.pii_entities_stripped), e.entity_anchor_hash,
@@ -111,11 +109,11 @@ export async function POST(req: Request) {
 
   // re-run declarative sessionization so ingested work becomes visible in /rituals
   const sections = parseSqlSections(SESSIONIZE_SQL);
-  const hybrid = await runSessionizer(runner, sections.hybrid, "hybrid", datasetId, 180, 0.74);
-  await sql(`delete from discovered_sessions where dataset_id = $1 and method = 'hybrid'`, [datasetId]);
+  const hybrid = await runSessionizer(sql, sections.hybrid, "hybrid", datasetId, 180, 0.74);
+  await sql.query(`delete from discovered_sessions where dataset_id = $1 and method = 'hybrid'`, [datasetId]);
   const matchedRituals = new Set<string>();
   for (const s of hybrid.sessions) {
-    await sql(
+    await sql.query(
       `insert into discovered_sessions
          (dataset_id, method, actor_id, start_ts, end_ts, event_count, event_ids, trace_text, embedding, embedding_model)
        values ($1,'hybrid',$2,$3,$4,$5,$6,$7,$8::vector,$9)`,
@@ -128,18 +126,18 @@ export async function POST(req: Request) {
     const ids = s.event_ids;
     if (ids.length >= 3) {
       const placeholders = ids.map((_, i) => `$${i + 1}`).join(",");
-      const acts = await sql(
+      const acts = await sql.query(
         `select distinct canonical_action from raw_events where id in (${placeholders})`,
         ids
       );
       const key = inferRitualKey((acts as { canonical_action: string }[]).map((a) => a.canonical_action));
       if (key) {
-        const cluster = await sql(
+        const cluster = await sql.query(
           `select id from ritual_clusters where ritual_key = $1 order by created_at desc limit 1`,
           [key]
         );
         if ((cluster as unknown[]).length > 0) {
-          await sql(
+          await sql.query(
             `update discovered_sessions set cluster_id = $1 where dataset_id = $2 and actor_id = $3 and start_ts = $4 and method='hybrid'`,
             [(cluster[0] as { id: string }).id, datasetId, s.actor_id, s.start_ts]
           );

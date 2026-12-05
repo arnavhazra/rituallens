@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { neon } from "@neondatabase/serverless";
 import { EvalConfigSchema } from "@/engine/schemas";
 import { evaluateDataset, gateFailures } from "@/server/evaluate";
-import { makeRunner, getDatabaseUrl } from "@/server/db";
+import { makeRunner } from "@/server/db";
 import { rateLimit, clientIp } from "@/server/ratelimit";
 
 export const dynamic = "force-dynamic";
@@ -16,12 +15,10 @@ export async function POST(req: Request) {
   if (!body.success) return NextResponse.json({ error: "invalid_body", issues: body.error.issues.slice(0, 10) }, { status: 400 });
   const cfg = body.data;
 
-  const runner = makeRunner();
-  const out = await evaluateDataset(runner, cfg.dataset_id, cfg.inactivity_gap_seconds, cfg.stitch_threshold);
+  const sql = makeRunner();
+  const out = await evaluateDataset(sql, cfg.dataset_id, cfg.inactivity_gap_seconds, cfg.stitch_threshold);
   const failures = gateFailures(out.metrics);
-
-  const sql = neon(getDatabaseUrl());
-  const ins = await sql(
+  const ins = await sql.query(
     `insert into eval_runs (dataset_id, label, config, metrics) values ($1,$2,$3,$4) returning id, created_at`,
     [cfg.dataset_id, cfg.label || "adhoc-ui-run", JSON.stringify({ ...cfg, model: cfg.model, prompt_version: cfg.prompt_version }), JSON.stringify(out.metrics)]
   );

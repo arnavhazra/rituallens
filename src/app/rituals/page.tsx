@@ -398,8 +398,8 @@ export default function RitualsPage() {
             title={shortWorkflowName(selected)}
             subtitle={selected.ritual_key === "ap-3way-invoice" ? "Follow the steps, inspect the detour, then review a draft plan." : selected.business_purpose}
           />
-          <section className="grid grid-cols-[205px_minmax(390px,1fr)_205px] items-start gap-5">
-            <Panel className="p-3">
+          <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[205px_minmax(390px,1fr)_205px]">
+            <Panel className="min-w-0 p-3">
               <div className="flex items-center justify-between px-2 pb-3 text-sm">
                 <h2 className="font-semibold text-ink">Workflows</h2>
                 <span className="text-xs text-muted">{data.clusters.length} workflows</span>
@@ -424,7 +424,7 @@ export default function RitualsPage() {
               </div>
             </Panel>
 
-            <Panel className="p-4">
+            <Panel className="min-w-0 overflow-x-auto p-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-4">
                 <div className="segmented" role="tablist" aria-label="Workflow steps shown">
                   <button type="button" data-active={mode === "all"} onClick={() => setMode("all")}>All steps</button>
@@ -446,7 +446,7 @@ export default function RitualsPage() {
               </div>
             </Panel>
 
-            <Panel className="p-4">
+            <Panel className="min-w-0 p-4">
               <h2 className="text-sm font-semibold text-bottleneck">Top detour</h2>
               {selected.ritual_key === "ap-3way-invoice" ? (
                 <>
