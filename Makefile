@@ -1,6 +1,3 @@
-DATABASE_URL ?= postgresql://postgres:postgres@localhost:55432/rituallens
-export DATABASE_URL
-
 .PHONY: setup dev lint typecheck test eval smoke build audit db-up db-setup seed demo
 
 setup:
