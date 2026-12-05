@@ -7,6 +7,21 @@ function configuredOrigins(): string[] {
     .filter(Boolean);
 }
 
+
+function isSameOriginRequest(request: NextRequest, origin: string): boolean {
+  try {
+    const originUrl = new URL(origin);
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    const host = forwardedHost || request.headers.get("host") || request.nextUrl.host;
+    if (!host || originUrl.host !== host) return false;
+    const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    const proto = forwardedProto || request.nextUrl.protocol.replace(":", "");
+    return originUrl.protocol.replace(":", "") === proto;
+  } catch {
+    return false;
+  }
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -14,7 +29,7 @@ const corsHeaders = {
 
 export function proxy(request: NextRequest) {
   const origin = request.headers.get("origin") ?? "";
-  const isSameOrigin = origin.length > 0 && origin === request.nextUrl.origin;
+  const isSameOrigin = origin.length > 0 && isSameOriginRequest(request, origin);
   const isConfiguredOrigin = origin.length > 0 && configuredOrigins().includes(origin);
   const isTrustedOrigin = isSameOrigin || isConfiguredOrigin;
 
